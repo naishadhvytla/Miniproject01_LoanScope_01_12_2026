@@ -1,0 +1,1 @@
+# Miniproject01_LoanScope_01_12_2026
