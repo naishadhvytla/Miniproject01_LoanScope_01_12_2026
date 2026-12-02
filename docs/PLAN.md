@@ -99,11 +99,18 @@ Notes:
 - Optional income-proof upload (Documents) moves to Milestone 4 with the report upload flow.
 - Tests: 208 unit, 2 pgTAP files, 15 Playwright (catalogue + account flows).
 
-## Milestone 3 — Calculators
-- [ ] `lib/finance/`: EMI, amortisation (yearly/monthly), safe loan (FOIR), flat↔reducing effective rate, fixed vs floating shock, simple vs compound, APR with fees (IRR), prepayment (reduce EMI / reduce tenure), balance transfer, home affordability (LTV), comparison, tax benefit (24(b), 80C, 80E)
-- [ ] Vitest unit tests against known values
-- [ ] 8 calculator pages: sliders + inputs, live result, Recharts chart, amortisation table, share link (query params), "Explain this" (AI)
-- [ ] **AC:** EMI(₹10,00,000, 10.5%, 60 m) = ₹21,494 ± ₹1
+## Milestone 3 — Calculators ✅ (2026-12-02)
+- [x] `lib/finance/`: EMI, amortisation (yearly/monthly), safe loan (FOIR), flat↔reducing effective rate, fixed vs floating shock, simple vs compound, APR with fees (IRR), prepayment (reduce EMI / reduce tenure), balance transfer, home affordability (LTV), comparison, tax benefit (24(b), 80C, 80E)
+- [x] Vitest unit tests against known values
+- [x] 8 calculator pages: sliders + inputs, live result, Recharts chart, amortisation table, share link (query params), "Explain this" (plain-language summary now; AI version in M9)
+- [x] **AC:** EMI(₹10,00,000, 10.5%, 60 m) = ₹21,494 ± ₹1
+
+Notes:
+- Formulas live in `apps/web/lib/finance/` (one module per calculator) with 39 tests. Expected values were computed independently in Python, e.g. EMI(₹10 L, 10.5%, 60 m) = ₹21,493.90; flat 10% for 12 months = 17.97% reducing; ₹30 L home loan prepayment of ₹2 L after 24 EMIs saves ₹6,22,877 by reducing tenure.
+- Calculator pages are fully static (prerendered); inputs are read from the URL in the browser, so every result is a shareable link and pages can be cached offline (PWA, M11).
+- Chart palette validated for colour-blind safety in light and dark mode (dataviz palette checker): teal / gold / blue. Gold is below 3:1 contrast on white, so every chart has a legend, labelled values and a table.
+- APR includes 18% GST on processing fees. Tax estimator follows the old regime (24(b) ₹2 L cap, 80C ₹1.5 L shared, 80E full interest); the new regime gives no deduction for these.
+- Tests: 220+ unit, 32 Playwright (catalogue, account, calculators incl. no sideways scroll on phones).
 
 ## Milestone 4 — ML service v1 (extraction + verification)
 - [ ] FastAPI skeleton (Python 3.11), shared-secret header auth, Pydantic models, `/health`, `/model-info`, Dockerfile for HF Spaces

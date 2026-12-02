@@ -32,6 +32,13 @@
   --success: #067647;
   --focus: #00a878;
 
+  /* Chart palette, validated with the dataviz palette checker (light surface #ffffff). */
+  --chart-1: #00a878; /* principal / primary series */
+  --chart-2: #d49b27; /* interest / cost series (contrast < 3:1: always labelled) */
+  --chart-3: #3b6fd4; /* balance / third series */
+  --chart-grid: #eceff3;
+  --chart-axis: #5b6475;
+
   --radius: 0.75rem;
   --shadow-card: 0 1px 2px rgb(11 25 44 / 0.04), 0 1px 3px rgb(11 25 44 / 0.06);
   --shadow-pop: 0 12px 32px -8px rgb(11 25 44 / 0.18), 0 2px 6px rgb(11 25 44 / 0.06);
@@ -60,6 +67,11 @@
     --success: #47cd89;
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
     --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --chart-1: #12b886;
+    --chart-2: #c98f25;
+    --chart-3: #5b8def;
+    --chart-grid: #20344d;
+    --chart-axis: #a7b1c0;
   }
 }
 :root[data-theme="dark"] {
@@ -83,6 +95,11 @@
   --success: #47cd89;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --chart-1: #12b886;
+  --chart-2: #c98f25;
+  --chart-3: #5b8def;
+  --chart-grid: #20344d;
+  --chart-axis: #a7b1c0;
 }
 
 @theme inline {
@@ -158,4 +175,34 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Calculator range sliders: teal fill up to the value, line-grey after. */
+.ls-range {
+  appearance: none;
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--brand-teal) var(--fill, 50%), var(--line) var(--fill, 50%));
+  cursor: pointer;
+}
+.ls-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--brand-teal);
+  box-shadow: var(--shadow-card);
+}
+.ls-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--brand-teal);
+}
+.ls-range:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 6px;
 }
