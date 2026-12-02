@@ -50,7 +50,7 @@ export default async function ProductPage({ params }: Props) {
       })()
     : null;
 
-  const applyHref = `/credit-report/upload?product=${product.slug}`;
+  const applyHref = `/eligibility/${product.slug}`;
 
   return (
     <>
