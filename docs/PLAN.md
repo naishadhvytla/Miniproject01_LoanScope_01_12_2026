@@ -168,12 +168,17 @@ Notes:
 - The narrative is written deterministically from the SHAP factors (no LLM call per product); the assistant (M9) can rephrase it.
 - The overview checks every product at standard amounts without counterfactuals (fast); the product page re-checks one product with counterfactuals. Suggestions that would exceed the safe amount are dropped.
 
-## Milestone 7 — Applications + officer review
-- [ ] Apply stepper: amount (≤ max_safe_amount), tenure, purpose, co-applicant, collateral; pre-submit summary (EMI, interest, fee, APR, first EMI date, amortisation preview)
-- [ ] Submit: server re-check (report valid, recompute if profile changed); DB trigger blocks inserts/updates that break the gate
-- [ ] Status machine + `application_status_history`; draft edit, cancel before decision
-- [ ] Officer queue: SHAP view, report summary, flags, approve/reject with mandatory reason; approve blocked server-side + DB unless assessment still allowed
-- [ ] **AC + tests:** cannot apply to non-eligible product; cannot approve non-eligible application
+## Milestone 7 — Applications + officer review ✅ (2026-12-02)
+- [x] Apply stepper: amount (≤ safe amount), tenure, purpose, co-applicant, collateral with LTV slabs; pre-submit summary (EMI, total interest, fee incl. GST, APR, first EMI date, 6-month schedule preview); save as draft
+- [x] Submit: eligibility re-run for the exact amount/tenure (picks up profile changes); DB trigger blocks submitting unless the newest assessment is "eligible" and the amount ≤ its safe amount
+- [x] Status machine (DB-enforced transitions) + automatic `application_status_history`; drafts resume, cancel before decision
+- [x] Officer area `/admin/applications`: queue with approval estimate, review page (applicant, request, SHAP view, report summary + flags, history), start review / approve / reject with mandatory reason; approval re-checked server-side and by the DB
+- [x] **AC + tests:** cannot apply to non-eligible product; cannot approve non-eligible application (6 unit, 11 pgTAP, 2 Playwright)
+
+Notes:
+- Customers never write `loan_applications` directly (no grants); every change goes through server routes with the service role, and the triggers are the backstop.
+- EMIs fall on the 5th: by the 20th → next month, later → the month after.
+- Officers cannot decide on their own applications. Non-staff get a 404 for `/admin` and 403 from the decision API.
 
 ## Milestone 8 — Repayments, payments, early warning, notifications
 - [ ] Schedule generation on approval/disbursal (reducing balance)

@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { profileByEmail, TEST_EMAILS } from "./support/local-supabase";
+import { profileByEmail } from "./support/local-supabase";
 import { completeProfile, signInAsCustomer, uploadReport } from "./support/reports";
+
+const ELIG_EMAIL = "eligibility.e2e@example.test";
 
 // Milestone 6: eligibility engine and dashboard.
 test.describe.configure({ mode: "serial" });
@@ -10,7 +12,7 @@ test.beforeEach(async ({}, testInfo) => {
 });
 
 test("eligibility is locked without a complete profile and a valid report", async ({ page }) => {
-  await signInAsCustomer(page, TEST_EMAILS.reports);
+  await signInAsCustomer(page, ELIG_EMAIL);
   await page.goto("/eligibility");
   await expect(page.getByRole("heading", { name: "Eligibility is locked" })).toBeVisible();
   await expect(page.locator("#main").getByRole("link", { name: "Complete profile" })).toBeVisible();
@@ -23,7 +25,7 @@ test("eligibility is locked without a complete profile and a valid report", asyn
 });
 
 test("Milestone 6 acceptance: a prime applicant sees results, reasons and what would help", async ({ page }) => {
-  const userId = await signInAsCustomer(page, TEST_EMAILS.reports);
+  const userId = await signInAsCustomer(page, ELIG_EMAIL);
   await completeProfile(userId);
   await uploadReport(page, "cibil-prime.pdf");
   await expect(page.getByText("Valid for eligibility for")).toBeVisible();
@@ -54,7 +56,7 @@ test("Milestone 6 acceptance: a prime applicant sees results, reasons and what w
   await page.goto("/dashboard");
   await expect(page.getByLabel("Credit score 782 out of 900, Excellent")).toBeVisible();
   await expect(page.getByText(/of \d+ loans you look eligible for/)).toBeVisible();
-  const profile = await profileByEmail(TEST_EMAILS.reports);
+  const profile = await profileByEmail(ELIG_EMAIL);
   expect(profile?.completeness).toBe(100);
 
   // Checking again with identical inputs reuses the stored results.
