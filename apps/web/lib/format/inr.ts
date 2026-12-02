@@ -54,3 +54,13 @@ export function formatTenure(months: number): string {
   }
   return `${months} months`;
 }
+
+/** Compact axis label: ₹50K, ₹5L, ₹1.2Cr. */
+export function formatCompactINR(amount: number): string {
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  if (abs >= 1e7) return `${sign}₹${compact(abs / 1e7)}Cr`;
+  if (abs >= 1e5) return `${sign}₹${compact(abs / 1e5)}L`;
+  if (abs >= 1e3) return `${sign}₹${compact(abs / 1e3)}K`;
+  return `${sign}₹${Math.round(abs)}`;
+}

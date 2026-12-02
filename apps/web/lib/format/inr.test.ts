@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatINR, formatLakhCrore, formatNumberIN, formatPercent, formatRatioPercent, formatTenure } from "./inr";
+import { formatCompactINR, formatINR, formatLakhCrore, formatNumberIN, formatPercent, formatRatioPercent, formatTenure } from "./inr";
 
 describe("formatINR", () => {
   it("uses Indian digit grouping", () => {
@@ -43,5 +43,14 @@ describe("percent and tenure", () => {
     expect(formatTenure(60)).toBe("5 years");
     expect(formatTenure(12)).toBe("1 year");
     expect(formatTenure(18)).toBe("18 months");
+  });
+});
+
+describe("formatCompactINR", () => {
+  it("abbreviates for chart axes", () => {
+    expect(formatCompactINR(50_000)).toBe("₹50K");
+    expect(formatCompactINR(500_000)).toBe("₹5L");
+    expect(formatCompactINR(12_000_000)).toBe("₹1.2Cr");
+    expect(formatCompactINR(950)).toBe("₹950");
   });
 });
