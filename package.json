@@ -2,6 +2,7 @@
   "name": "loanscope",
   "private": true,
   "description": "AI-driven loan guidance and application platform",
+  "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
@@ -16,7 +17,8 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "db:test": "supabase test db"
+    "db:test": "supabase test db",
+    "seed:generate": "node supabase/catalogue/generate-seed.ts"
   },
   "devDependencies": {
     "supabase": "3.5.0"
