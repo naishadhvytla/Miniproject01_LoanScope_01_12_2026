@@ -1,0 +1,161 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * LoanScope design tokens (see docs/PLAN.md §0.1 for sources and contrast
+ * ratios). Brand: navy #0B192C + teal #00A878. Teal is too light for text on
+ * white (3.06:1), so text, links and buttons use the derived #007A57.
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #0b192c;
+  --surface: #ffffff;
+  --rail: #f6f7f9;
+  --muted: #f6f7f9;
+  --muted-foreground: #5b6475;
+  --line: #e4e7ec;
+  --line-strong: #cfd4dc;
+
+  --brand-navy: #0b192c;
+  --brand-teal: #00a878;
+  --brand-teal-soft: #e6f6f1;
+  --accent-text: #007a57;
+  --primary: #007a57;
+  --primary-hover: #00654a;
+  --primary-foreground: #ffffff;
+
+  --brand-gold: #d49b27;
+  --gold-text: #8a5f0f;
+  --gold-soft: #fbf3e2;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --success: #067647;
+  --focus: #00a878;
+
+  --radius: 0.75rem;
+  --shadow-card: 0 1px 2px rgb(11 25 44 / 0.04), 0 1px 3px rgb(11 25 44 / 0.06);
+  --shadow-pop: 0 12px 32px -8px rgb(11 25 44 / 0.18), 0 2px 6px rgb(11 25 44 / 0.06);
+}
+
+/* Dark mode: navy becomes the canvas (as in the dark logo). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0b192c;
+    --foreground: #eef1f5;
+    --surface: #102239;
+    --rail: #0e1f35;
+    --muted: #13273f;
+    --muted-foreground: #a7b1c0;
+    --line: #20344d;
+    --line-strong: #2d4560;
+    --brand-teal-soft: #0d3a37;
+    --accent-text: #34d399;
+    --primary: #00a878;
+    --primary-hover: #34d399;
+    --primary-foreground: #0b192c;
+    --gold-text: #e7b858;
+    --gold-soft: #2a2414;
+    --danger: #f97066;
+    --danger-soft: #3a1a1a;
+    --success: #47cd89;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  }
+}
+:root[data-theme="dark"] {
+  --background: #0b192c;
+  --foreground: #eef1f5;
+  --surface: #102239;
+  --rail: #0e1f35;
+  --muted: #13273f;
+  --muted-foreground: #a7b1c0;
+  --line: #20344d;
+  --line-strong: #2d4560;
+  --brand-teal-soft: #0d3a37;
+  --accent-text: #34d399;
+  --primary: #00a878;
+  --primary-hover: #34d399;
+  --primary-foreground: #0b192c;
+  --gold-text: #e7b858;
+  --gold-soft: #2a2414;
+  --danger: #f97066;
+  --danger-soft: #3a1a1a;
+  --success: #47cd89;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-rail: var(--rail);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-navy: var(--brand-navy);
+  --color-teal: var(--brand-teal);
+  --color-teal-soft: var(--brand-teal-soft);
+  --color-accent: var(--accent-text);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-gold: var(--brand-gold);
+  --color-gold-text: var(--gold-text);
+  --color-gold-soft: var(--gold-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-outfit), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* Visible focus for keyboard users everywhere (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--brand-teal-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
