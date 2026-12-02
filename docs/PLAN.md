@@ -188,14 +188,12 @@ Notes:
 - [ ] Notifications: in-app and email (Resend) for key events; EMI-due-in-3-days job; report-expiry job (no SMS)
 - [!] Owner: Razorpay test keys, Resend key
 
-## Milestone 9 — AI Assistant
-- [ ] `lib/ai/provider.ts` (Anthropic default, swappable) + Python equivalent
-- [ ] KB seed (original content: concepts, FAQs, RBI fair-practice summaries, glossary) → chunk → embed → pgvector
-- [ ] Streaming chat API, floating widget + `/assistant`, visitor vs logged-in modes
-- [ ] Tools (RLS-scoped): get_my_eligibility, get_my_credit_summary, calculate_emi, estimate_safe_loan, compare_products, get_application_status, get_repayment_schedule, explain_decision
-- [ ] Guardrails: no approval promises, no investment advice, scope refusal, PII masking, injection-safe, rate limit, disclaimer; deletable history
-- [ ] English / Hindi / Telugu (UI strings + reply language); suggested chips; "Talk to a loan officer" ticket
-- [!] Owner: Anthropic API key
+## Milestone 9 — AI Assistant (core done 2026-12-02)
+- [x] Claude Haiku only (`LLM_MODEL` must be `claude-haiku-*`), Anthropic SDK with optional `LLM_BASE_URL` gateway (ScaleMax)
+- [x] Streaming chat API `POST /api/assistant` + `/assistant` page: suggested questions, English / Hindi / Telugu replies, clearable history (kept only in this browser tab)
+- [x] Signed-in mode: a short masked summary of the user's own profile, report, eligibility and applications (read with RLS) in a `<user_context>` block
+- [x] Guardrails: no approval promises, no investment advice, off-topic refusal, PII masking (PAN, Aadhaar, card, phone), injection-safe context, 20 messages/minute limit, disclaimer
+- [ ] KB with embeddings (pgvector), tool calling (EMI calculator, schedules), floating widget, "talk to a loan officer" tickets — next session
 
 ## Milestone 10 — Admin portal + monitoring + fairness
 - [ ] KPIs, report review queue (side-by-side PDF + extracted data, overrides), application queue
