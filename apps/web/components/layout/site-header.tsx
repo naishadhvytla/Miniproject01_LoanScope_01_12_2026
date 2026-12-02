@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
-import { buttonVariants } from "@/components/ui/button";
+import { AccountActions } from "@/components/auth/account-actions";
 import { getCatalogue } from "@/lib/catalogue/queries";
 import { Container } from "./container";
 import { MegaMenu } from "./mega-menu";
@@ -37,13 +37,8 @@ export async function SiteHeader() {
             ))}
           </nav>
 
-          <div className="ml-auto hidden items-center gap-2 lg:flex">
-            <Link href="/login" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              Log in
-            </Link>
-            <Link href="/credit-report/upload" className={buttonVariants({ size: "sm" })}>
-              Check my eligibility
-            </Link>
+          <div className="ml-auto hidden lg:block">
+            <AccountActions />
           </div>
 
           <div className="ml-auto lg:hidden">
