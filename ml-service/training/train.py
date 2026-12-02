@@ -121,6 +121,7 @@ def classifier_candidates(pos_weight: float) -> dict:
                 scale_pos_weight=pos_weight,
                 random_seed=SEED,
                 verbose=0,
+                allow_writing_files=False,
                 thread_count=-1,
             )
         ),
@@ -140,7 +141,15 @@ def regressor_candidates() -> dict:
             LGBMRegressor(n_estimators=300, learning_rate=0.05, num_leaves=31, random_state=SEED, verbose=-1)
         ),
         "catboost": lambda: build(
-            CatBoostRegressor(iterations=300, learning_rate=0.08, depth=6, random_seed=SEED, verbose=0, thread_count=-1)
+            CatBoostRegressor(
+                iterations=300,
+                learning_rate=0.08,
+                depth=6,
+                random_seed=SEED,
+                verbose=0,
+                allow_writing_files=False,
+                thread_count=-1,
+            )
         ),
     }
 
@@ -155,7 +164,11 @@ def tuned(name: str, params: dict, kind: str, pos_weight: float = 1.0) -> Pipeli
                 XGBClassifier(**params, scale_pos_weight=pos_weight, n_jobs=-1, random_state=SEED, verbosity=0)
             )
         if name == "catboost":
-            return build(CatBoostClassifier(**params, scale_pos_weight=pos_weight, random_seed=SEED, verbose=0))
+            return build(
+                CatBoostClassifier(
+                    **params, scale_pos_weight=pos_weight, random_seed=SEED, verbose=0, allow_writing_files=False
+                )
+            )
         if name == "random_forest":
             return build(RandomForestClassifier(**params, class_weight="balanced", n_jobs=-1, random_state=SEED))
         return build(LogisticRegression(**params, max_iter=2000, class_weight="balanced"), scale=True)
@@ -164,7 +177,7 @@ def tuned(name: str, params: dict, kind: str, pos_weight: float = 1.0) -> Pipeli
     if name == "xgboost":
         return build(XGBRegressor(**params, n_jobs=-1, random_state=SEED, verbosity=0))
     if name == "catboost":
-        return build(CatBoostRegressor(**params, random_seed=SEED, verbose=0))
+        return build(CatBoostRegressor(**params, random_seed=SEED, verbose=0, allow_writing_files=False))
     if name == "random_forest":
         return build(RandomForestRegressor(**params, n_jobs=-1, random_state=SEED))
     return build(Ridge(**params), scale=True)
