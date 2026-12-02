@@ -1,0 +1,176 @@
+# LoanScope — Implementation Plan
+
+Source of truth: [`PRD.md`](../PRD.md). This plan follows the milestones in PRD §21.
+Tick items as they land. Each milestone ends with: lint + typecheck + tests green, this file updated, a short report.
+
+Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked on owner action
+
+---
+
+## 0. Decisions & assumptions
+
+Owner confirmed all recommended defaults on 2026-12-02. Changes from the original PRD are marked **(changed)**.
+
+### 0.1 Brand tokens (derived from `brand/`)
+
+| Token | Value | Source / reason |
+|---|---|---|
+| `--brand-navy` | `#0B192C` | BRAND_GUIDE "Primary Navy". Headings, header text, dark surfaces |
+| `--brand-teal` | `#00A878` | BRAND_GUIDE "Primary Emerald Teal". Fills, icons, charts, focus ring, progress |
+| `--accent-text` | `#007A57` | **Derived.** `#00A878` on white is 3.06:1 (fails WCAG AA for text). `#007A57` is 5.36:1 on white and 5.0:1 on `#F6F7F9`. Used for links, active nav text, the active-rail bar |
+| `--btn-primary` / hover | `#007A57` / `#00654A` | **Derived.** White text on `#007A57` is 5.36:1 (white on `#00A878` would fail) |
+| `--brand-gold` | `#D49B27` | BRAND_GUIDE "Alternate Banking Gold". Used only for decorative fills / "Stretch" zone (2.47:1, never as text) |
+| `--gold-text` | `#8A5F0F` | **Derived** from gold for text (5.64:1) |
+| `--surface` / `--rail` | `#FFFFFF` / `#F6F7F9` | PRD §17 |
+| `--muted-text` | `#5B6475` | **Derived** neutral (5.96:1) |
+| Dark mode bg / accent | `#0B192C` / `#34D399` | **Derived.** Navy as the dark background (as in the dark logo), lighter teal for text (9.18:1) |
+| Fonts | headings **Outfit**, body **Inter** | **Not in brand kit.** The wordmark is a geometric sans; Outfit is the closest open-licence match. Self-hosted via `next/font` |
+
+Logo notes:
+- PNGs have **opaque** backgrounds (no transparency), and `LoanScope_Horizontal_Dark.png` contains a small generator watermark (sparkle) bottom-right.
+- Logo pixels are slightly different from the guide hex (`#0D244E` navy, `#0DAD89` teal). Guide hex values are treated as canonical.
+- Plan: redraw the icon + wordmark as clean SVGs (light, dark, mono) that match the kit; `brand/` stays exactly as provided.
+- `Theme_Navy_Gold` and `03_Alternate_Concepts` are not used in v1.
+
+### 0.2 Technical defaults
+- Monorepo with **pnpm workspaces**: `apps/web`, `ml-service`, `supabase` (PRD §20).
+- Next.js **15.x** (latest patch), React 19, Tailwind, shadcn/ui, TypeScript strict.
+- Local dev uses the **Supabase CLI local stack** (Docker), so everything runs without cloud accounts. Cloud deploys need owner accounts (see §12).
+- **LLM (changed): Anthropic Claude instead of Gemini.** `lib/ai/provider.ts` (official `@anthropic-ai/sdk`) and `ml-service/app/llm.py` (official `anthropic` SDK). Env: `LLM_PROVIDER=anthropic`, `LLM_API_KEY`, `LLM_MODEL` (default `claude-haiku-5-5`, the cheapest; set `claude-sonnet-5-5` for higher quality). Structured outputs for report extraction; streaming + tool use for the assistant. The provider interface stays swappable.
+- **Embeddings (changed):** Anthropic has no embeddings API, so embeddings run inside the ML service with the open model `intfloat/multilingual-e5-small` (handles English, Hindi, Telugu; free; no extra key). `kb_chunks.embedding vector(384)`. `EMBEDDING_MODEL` env var keeps it swappable.
+- **Payments:** owner has no Razorpay account yet. `PaymentProvider` interface with `RazorpayTestProvider` (used when keys exist) and `MockPaymentProvider` (local/demo, clearly labelled). A free Razorpay test-mode account is recommended before Milestone 8.
+- **Email:** `EmailProvider` with `ResendProvider` and a console/log fallback when `RESEND_API_KEY` is unset.
+- Money is stored as `numeric(14,2)` rupees; all formatting goes through one `formatINR()` helper (`en-IN`, Lakh/Crore labels).
+- Eligibility decision bands (PRD §7 step 3, interpreted):
+  - **Eligible:** all gates pass AND `approval_prob ≥ 0.60` AND risk band ∈ {Low, Medium}
+  - **Conditionally Eligible:** gates pass AND (`0.45 ≤ approval_prob < 0.60` and band ≠ High) OR (`approval_prob ≥ 0.60` and band = High). Conditions are generated (lower amount / co-applicant / secured option)
+  - **Not Eligible:** otherwise
+- Apply gate = valid `analysed` report (≤ 90 days) + profile 100% + `phone_verified` + email present (PRD §3.3) + assessment status **`Eligible` only** (PRD §1/§8 wins over the build prompt's "Conditionally Eligible with conditions met"). Conditionally Eligible users see the conditions and can re-assess after changing them.
+- PAN: a full PAN on the report (CIBIL shows it) → SHA-256 hash compared with the profile hash. A masked PAN (CRIF shows `AU******4F`) → visible characters compared with the profile PAN's characters at the same positions. Only masked + hashed values are stored.
+- Tamper detection treats **browser print-to-PDF** (Chrome/Skia producer) as **normal**, because genuine bureau downloads are produced that way. Strong signals: editor producers (e.g. PDF editors), `ModDate ≠ CreationDate`, mixed fonts inside value fields, score outside bureau range, totals that do not add up. Reports from aggregators ("Powered by CRIF", etc.) are accepted, and the source is recorded.
+- Counterfactuals: DiCE (random method) on actionable features with a time budget. If it times out, fall back to a deterministic search (amount ↓ / tenure ↑ / utilisation ↓) so `/predict` stays < 1.5 s.
+
+### 0.3 Data & privacy notes
+- Real credit reports supplied by the owner are used **only** to understand layouts. They are never committed, never used as fixtures, never sent to an external API from this workspace.
+- Synthetic sample PDFs (watermarked **SAMPLE – FAKE DATA**) are generated for CIBIL-style, CRIF-style and Experian-style layouts, with several personas (thin file, prime, delinquent, mismatched name, tampered, expired).
+
+---
+
+## Milestone 1 — Foundation
+- [ ] pnpm monorepo, root scripts (`lint`, `typecheck`, `test`), `.editorconfig`, `.gitignore`, `.env.example` files (names only)
+- [ ] `apps/web`: Next.js 15 App Router, TS strict, Tailwind + CSS variables from §0.1, shadcn/ui init, Lucide, next/font
+- [ ] Brand assets: SVG logos, favicons/PWA icons copied from `brand/02_Web_Favicons` into `apps/web/public/brand`
+- [ ] Layout: header with mega-menu (left rail 4 categories with active accent bar, grouped sub-links per §6), mobile accordion drawer, footer with §22 disclaimers
+- [ ] Home page: hero + "Check eligibility" CTA, categories, calculators teaser, 4-step how-it-works, trust/security, FAQ
+- [ ] Category pages + product pages (SSG/ISR from DB, `generateStaticParams`)
+- [ ] `lib/format` (`formatINR`, Lakh/Crore) + tests
+- [ ] Supabase: migrations for every table in §16 (uuid pk, timestamps, `updated_at` trigger, RLS enabled everywhere), enums for statuses, helper functions `is_admin()`, `is_officer()`
+- [ ] RLS policies (customer own rows; officers read queues; admin writes products/KB/roles)
+- [ ] Storage buckets `credit-reports`, `documents`, `kb` (private), `brand` (public) + storage policies
+- [ ] `seed.sql`: 4 categories + **every** product from §6 with rules JSON (§6.1) and original short copy
+- [ ] RLS test harness (`supabase/tests`, pgTAP)
+- [ ] **AC:** every catalogue link renders a product page from the DB (Playwright link-crawl test)
+
+## Milestone 2 — Auth & Profile
+- [ ] `@supabase/ssr` clients (browser / server / middleware), protected route middleware → `/login?next=…`
+- [ ] Login page: Google OAuth + phone OTP (E.164, +91 default, 30 s resend cooldown, 5/hour notice)
+- [ ] Account linking: Google users verify phone; phone users add email (Google link or email OTP)
+- [ ] `/profile`: Personal, Employment, Financials, Documents, Consents, Security sections; Zod + React Hook Form
+- [ ] PAN handling: mask `XXXXX1234X` + SHA-256 (server-side, with pepper) — never stored in plain text
+- [ ] Completeness meter (server-computed, stored in `profiles.completeness`)
+- [ ] Consents (DPDP): grant/revoke with versions; revoking report-storage consent deletes stored reports
+- [ ] Active sessions list, logout everywhere, delete account (hard delete PII, anonymise audit rows)
+- [ ] **AC:** user signs in both ways, links phone, completes profile
+- [!] Owner: Google Cloud OAuth client, Twilio Verify service, Supabase provider settings
+
+## Milestone 3 — Calculators
+- [ ] `lib/finance/`: EMI, amortisation (yearly/monthly), safe loan (FOIR), flat↔reducing effective rate, fixed vs floating shock, simple vs compound, APR with fees (IRR), prepayment (reduce EMI / reduce tenure), balance transfer, home affordability (LTV), comparison, tax benefit (24(b), 80C, 80E)
+- [ ] Vitest unit tests against known values
+- [ ] 8 calculator pages: sliders + inputs, live result, Recharts chart, amortisation table, share link (query params), "Explain this" (AI)
+- [ ] **AC:** EMI(₹10,00,000, 10.5%, 60 m) = ₹21,494 ± ₹1
+
+## Milestone 4 — ML service v1 (extraction + verification)
+- [ ] FastAPI skeleton (Python 3.11), shared-secret header auth, Pydantic models, `/health`, `/model-info`, Dockerfile for HF Spaces
+- [ ] Text extraction (PyMuPDF → pdfplumber fallback → Tesseract OCR for images / no text layer), encrypted PDF password in memory only
+- [ ] Bureau detection (CIBIL / Experian / Equifax / CRIF, incl. aggregator-issued)
+- [ ] Deterministic regex parsers per layout + LLM structured extraction (strict JSON schema, report text wrapped as untrusted data); merge with per-field confidence
+- [ ] Derived features (pure Python, unit-tested)
+- [ ] Verification: name fuzzy ≥ 85, DOB exact, PAN hash / masked-pattern match, 90-day validity
+- [ ] Tamper checks (metadata, fonts, ranges, totals) + Isolation Forest anomaly score
+- [ ] Synthetic sample PDF generator (CIBIL, CRIF, Experian styles; personas)
+- [ ] Next.js upload route: consent, type sniffing, 10 MB limit, storage upload, status updates via Realtime
+- [ ] `/credit-report/[id]` insights page: gauge, factor cards, accounts table, enquiries timeline, DPD heatmap, AI improvement plan, summary PDF
+- [ ] pytest suite
+- [ ] **AC:** samples produce valid JSON; mismatched name → `needs_review`
+
+## Milestone 5 — ML models
+- [ ] Dataset download docs (Lending Club, Home Credit, Kaggle Loan Prediction) + unified feature schema + mapping & limitations doc
+- [ ] Synthetic-data fallback generator (Indian credit-report feature space) so the pipeline runs without downloads
+- [ ] Training pipeline: cleaning, features, stratified split, imbalance handling, LogReg / RF / XGBoost / LightGBM / CatBoost comparison, Optuna, calibration
+- [ ] Models: approval, PD (isotonic), safe amount (+ FOIR layer), rate (clipped)
+- [ ] Metrics (ROC-AUC, PR-AUC, F1, KS, Brier, confusion; MAE/RMSE/R²) → `metrics.json`; `model_card.md` per model; versioned artefacts
+- [ ] Fairlearn audit (gender, age group) → report
+- [ ] `/predict`: all models + SHAP top-5 ± + counterfactuals; latency test < 1.5 s
+- [ ] **AC:** metrics.json produced; approval ROC-AUC reported
+
+## Milestone 6 — Eligibility engine + dashboard
+- [ ] Rule-gate engine (TS, shared rule schema with Zod), failed-rule messages
+- [ ] Server route: gate checks → ML `/predict` (retry + backoff, cold-start UI) → decision → store assessment + predictions (model_version, expires_at = report expiry)
+- [ ] DB-level enforcement: `can_assess(user)` / `can_apply(user, product)` SQL functions used by RLS / triggers
+- [ ] Eligibility dashboard: locked state, per-product result, SHAP bars, LLM narrative, counterfactuals, "Recommended for you" carousel
+- [ ] Customer dashboard: score card, validity countdown, eligible products, active loans, next EMI, AI tips
+- [ ] **AC + tests:** no report → locked; expired → locked; failed gate shows reason (unit + API + RLS tests)
+
+## Milestone 7 — Applications + officer review
+- [ ] Apply stepper: amount (≤ max_safe_amount), tenure, purpose, co-applicant, collateral; pre-submit summary (EMI, interest, fee, APR, first EMI date, amortisation preview)
+- [ ] Submit: server re-check (report valid, recompute if profile changed); DB trigger blocks inserts/updates that break the gate
+- [ ] Status machine + `application_status_history`; draft edit, cancel before decision
+- [ ] Officer queue: SHAP view, report summary, flags, approve/reject with mandatory reason; approve blocked server-side + DB unless assessment still allowed
+- [ ] **AC + tests:** cannot apply to non-eligible product; cannot approve non-eligible application
+
+## Milestone 8 — Repayments, payments, early warning, notifications
+- [ ] Schedule generation on approval/disbursal (reducing balance)
+- [ ] Repayments page: statuses, progress ring, prepayment simulation, foreclosure quote
+- [ ] Razorpay test checkout + webhook (signature verify, idempotent) → mark paid
+- [ ] Early-warning model + daily Netlify scheduled function; nudges
+- [ ] Notifications: in-app, email (Resend), SMS (Twilio) for key events; EMI-due-in-3-days job; report-expiry job
+- [!] Owner: Razorpay test keys, Resend key
+
+## Milestone 9 — AI Assistant
+- [ ] `lib/ai/provider.ts` (Anthropic default, swappable) + Python equivalent
+- [ ] KB seed (original content: concepts, FAQs, RBI fair-practice summaries, glossary) → chunk → embed → pgvector
+- [ ] Streaming chat API, floating widget + `/assistant`, visitor vs logged-in modes
+- [ ] Tools (RLS-scoped): get_my_eligibility, get_my_credit_summary, calculate_emi, estimate_safe_loan, compare_products, get_application_status, get_repayment_schedule, explain_decision
+- [ ] Guardrails: no approval promises, no investment advice, scope refusal, PII masking, injection-safe, rate limit, disclaimer; deletable history
+- [ ] English / Hindi / Telugu (UI strings + reply language); suggested chips; "Talk to a loan officer" ticket
+- [!] Owner: Anthropic API key
+
+## Milestone 10 — Admin portal + monitoring + fairness
+- [ ] KPIs, report review queue (side-by-side PDF + extracted data, overrides), application queue
+- [ ] Product manager CRUD with rules JSON editor + validation
+- [ ] KB manager (upload → chunk → embed)
+- [ ] Model monitoring: versions, prediction distribution, PSI drift, fairness metrics, AI portfolio insights
+- [ ] Audit log viewer; user/role management
+
+## Milestone 11 — PWA, adapters, polish, e2e, docs, deploy
+- [ ] PWA (manifest, service worker, offline calculators, push)
+- [ ] `BureauProvider` interface; `ManualUploadProvider`; stubs for CIBIL / Experian / Account Aggregator behind a feature flag
+- [ ] Dark mode, i18n polish, email statements, sample loan agreement PDF, referral link
+- [ ] Security headers + CSP in `netlify.toml`; rate limiting; PII-masked structured logs
+- [ ] Playwright e2e: login → profile → upload sample → eligibility → apply → approve → schedule → test EMI paid
+- [ ] Lighthouse ≥ 90 (home + a product page)
+- [ ] `README.md` (beginner setup), `docs/architecture.md` (system, ER, sequence diagrams)
+- [!] Owner: Netlify site, HF Space, Supabase cloud project
+
+---
+
+## 12. Owner actions checklist (filled in as milestones need them)
+- [ ] Supabase cloud project (URL, anon key, service-role key) — account exists
+- [ ] Google Cloud OAuth client (web) → Supabase Google provider
+- [ ] Twilio account + **Verify** service SID → Supabase Phone provider
+- [ ] Anthropic API key
+- [ ] Razorpay test-mode keys + webhook secret (optional — mock provider used until then)
+- [ ] Resend API key + sender domain (optional — console fallback until then)
+- [ ] Hugging Face Space (Docker SDK) — account exists
+- [ ] Netlify site linked to the repo — account exists
+- [ ] (Optional) Kaggle API token for dataset downloads — not available; synthetic-data pipeline first
