@@ -1,0 +1,54 @@
+import "server-only";
+import { formatINR } from "@/lib/format/inr";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+/**
+ * A short, masked summary of the signed-in user's own data (read with their
+ * session, so RLS applies). No PAN, phone, email or exact address.
+ */
+export async function userContext(userId: string): Promise<string> {
+  const supabase = await createSupabaseServerClient();
+  const [{ data: profile }, { data: report }, { data: results }, { data: loans }] = await Promise.all([
+    supabase.from("profiles").select("full_name, completeness, employment_type, monthly_income, existing_emis").eq("id", userId).single(),
+    supabase.from("credit_reports").select("status, credit_score, expires_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase
+      .from("eligibility_assessments")
+      .select("status, created_at, product:product_id(name), predictions(approval_prob, max_safe_amount, predicted_rate)")
+      .eq("user_id", userId)
+      .is("requested_amount", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(80),
+    supabase.from("loan_applications").select("reference_no, status, amount, product:product_id(name)").eq("user_id", userId).order("created_at", { ascending: false }).limit(5),
+  ]);
+
+  const lines: string[] = [];
+  if (profile) {
+    lines.push(`First name: ${profile.full_name?.split(" ")[0] ?? "unknown"}. Profile ${profile.completeness}% complete.`);
+    if (profile.employment_type) lines.push(`Employment: ${profile.employment_type.replaceAll("_", " ")}.`);
+    if (profile.monthly_income) lines.push(`Monthly income: ${formatINR(Number(profile.monthly_income))}; existing EMIs: ${formatINR(Number(profile.existing_emis ?? 0))}.`);
+  }
+  if (report) {
+    lines.push(`Latest credit report: ${report.status}, score ${report.credit_score ?? "none (new to credit)"}${report.expires_at ? `, valid until ${report.expires_at.slice(0, 10)}` : ""}.`);
+  } else {
+    lines.push("No credit report uploaded yet.");
+  }
+  const seen = new Set<string>();
+  const eligible: string[] = [];
+  let checked = 0;
+  for (const r of results ?? []) {
+    const name = (r.product as unknown as { name: string }).name;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    checked++;
+    const p = (Array.isArray(r.predictions) ? r.predictions[0] : r.predictions) as { approval_prob: number; max_safe_amount: number; predicted_rate: number } | null;
+    if (r.status === "eligible" && p && eligible.length < 5) {
+      eligible.push(`${name} (approval ~${Math.round(p.approval_prob * 100)}%, safe up to ${formatINR(Number(p.max_safe_amount))}, ~${Number(p.predicted_rate).toFixed(1)}%)`);
+    }
+  }
+  if (checked > 0) lines.push(`Eligibility checked for ${checked} loans. Top eligible: ${eligible.join("; ") || "none"}.`);
+  for (const l of loans ?? []) {
+    lines.push(`Application ${l.reference_no}: ${(l.product as unknown as { name: string }).name}, ${formatINR(Number(l.amount))}, status ${l.status}.`);
+  }
+  return lines.join("\n");
+}

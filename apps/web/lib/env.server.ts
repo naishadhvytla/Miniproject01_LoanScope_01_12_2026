@@ -11,6 +11,7 @@ const serverSchema = z.object({
   LLM_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
   LLM_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().default("claude-haiku-5-5"),
+  LLM_BASE_URL: z.url().optional().or(z.literal("").transform(() => undefined)),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
