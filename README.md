@@ -98,6 +98,10 @@ pnpm dev
 
 Open http://localhost:3000.
 
+## Database deploys from GitHub
+
+Supabase can apply the migrations in `supabase/migrations/` automatically: **Project Settings → Integrations → GitHub**, choose this repository, set **Working directory** to `.` (the folder that contains `supabase/`, i.e. the repository root), turn on **Deploy to production** with branch `main`. Every push to `main` then applies new migrations. The loan catalogue (`supabase/seed.sql`) is not loaded in production by the integration: run it once in the SQL Editor after the migrations, or use `pnpm exec supabase db push --include-seed`.
+
 ## Sign-in (Supabase Auth)
 
 LoanScope signs people in with **Google** or a **6-digit code sent by email**. There is no phone or SMS sign-in and no SMS provider. Every account therefore has a verified email address. The mobile number is an ordinary contact field in the profile (needed by lenders) and is not verified by SMS.
