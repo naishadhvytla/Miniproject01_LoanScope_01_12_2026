@@ -31,7 +31,7 @@ Without `callback_url` the result is returned directly. With it, the service ans
 1. **Download** from an allow-listed host only (`ALLOWED_FILE_HOSTS`), max 10 MB, signature checked (`%PDF`, JPEG, PNG).
 2. **Text**: PyMuPDF rebuilds each visual line from word positions (keeping "label  value" columns) and drops rotated text such as diagonal watermarks. Pages with no text layer, and image uploads, go through Tesseract OCR. Encrypted PDFs are opened with the user's password in memory only.
 3. **Bureau**: CIBIL, CRIF, Experian or Equifax is detected from signature phrases; "Powered by …" reports are recorded as `aggregator`.
-4. **Parsing**: a rule-based parser per layout (`app/extraction/parsers/`). When an LLM key is set, Claude also reads the report (structured output validated by Pydantic). The two readings are merged with per-field confidence: agree 0.97, parser only 0.85, LLM only 0.75, disagree 0.40 (flagged).
+4. **Parsing**: a rule-based parser per layout (`app/extraction/parsers/`). When an LLM key is set, Claude Haiku also reads the report (JSON schema enforced where the API supports it, always validated by Pydantic; an invalid reply is dropped and the parser result is used alone). Only `claude-haiku-*` models are accepted. `LLM_BASE_URL` points the client at an Anthropic-compatible gateway instead of Anthropic directly. The two readings are merged with per-field confidence: agree 0.97, parser only 0.85, LLM only 0.75, disagree 0.40 (flagged).
 5. **Features** (`app/features.py`): utilisation, outstanding, EMIs, DPD counts and maxima over 12/24 months, enquiries in 3/6/12 months, credit age, secured mix, write-offs/settlements, recent delinquency, thin file. Deterministic Python, never the LLM.
 6. **Verification** (`app/verification.py`): name fuzzy match ≥ 85, DOB exact, PAN by keyed hash (full PAN) or visible digits (masked PAN), report ≤ 90 days old.
 7. **Tamper signals** (`app/tamper.py`): PDF-editor producers, modified after creation, incremental saves, score font different from the rest of the file, score outside 300–900, totals not adding up. Browser "print to PDF" producers are normal for genuine downloads and are not flagged.
@@ -104,4 +104,4 @@ Tests and lint:
 
 ## Deploying to Hugging Face Spaces
 
-Step-by-step instructions are in the main [README](../README.md#ml-service-on-hugging-face) (added in Milestone 11). In short: create a Docker Space, push this folder, and set `ML_SERVICE_SECRET`, `PAN_HASH_PEPPER`, `LLM_API_KEY` and `ALLOWED_FILE_HOSTS` as Space secrets.
+Step-by-step instructions are in the main [README](../README.md#ml-service-on-hugging-face) (added in Milestone 11). In short: create a Docker Space, push this folder, and set `ML_SERVICE_SECRET`, `PAN_HASH_PEPPER`, `LLM_API_KEY` and `ALLOWED_FILE_HOSTS` as Space secrets (plus `LLM_BASE_URL` when the key is for an Anthropic-compatible gateway).
