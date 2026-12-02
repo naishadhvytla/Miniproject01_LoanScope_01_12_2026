@@ -49,7 +49,14 @@ DERIVED = ["new_emi", "foir_after", "loan_to_income"]
 RAW_COLUMNS = RAW_NUMERIC + CATEGORICAL
 MODEL_NUMERIC = RAW_NUMERIC + DERIVED
 
-EMPLOYMENT_TYPES = ["salaried", "self_employed_professional", "self_employed_business", "student", "retired", "homemaker"]
+EMPLOYMENT_TYPES = [
+    "salaried",
+    "self_employed_professional",
+    "self_employed_business",
+    "student",
+    "retired",
+    "homemaker",
+]
 RESIDENCE_TYPES = ["owned", "rented", "family"]
 PRODUCT_FAMILIES = ["personal", "business", "home", "lap", "vehicle", "two_wheeler", "gold", "education", "micro"]
 

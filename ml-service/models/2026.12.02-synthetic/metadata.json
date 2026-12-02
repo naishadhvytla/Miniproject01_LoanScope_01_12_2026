@@ -1,0 +1,75 @@
+{
+  "version": "2026.12.02-synthetic",
+  "trained_at": "2026-12-02T07:32:14+00:00",
+  "data_source": "synthetic",
+  "task_data_sources": {
+    "approval": "synthetic",
+    "default_risk": "synthetic",
+    "safe_amount": "synthetic",
+    "rate": "synthetic"
+  },
+  "rows": 40000,
+  "features": {
+    "raw": [
+      "monthly_income",
+      "other_income",
+      "monthly_expenses",
+      "existing_emi",
+      "dependants",
+      "years_in_job",
+      "credit_score",
+      "credit_utilisation",
+      "active_accounts",
+      "total_outstanding",
+      "dpd_30_plus_12m",
+      "dpd_30_plus_24m",
+      "max_dpd_24m",
+      "dpd_90_plus_24m",
+      "written_off_count",
+      "settled_count",
+      "enquiries_6m",
+      "enquiries_12m",
+      "credit_age_months",
+      "secured_share",
+      "recent_delinquency",
+      "requested_amount",
+      "tenure_months",
+      "base_rate",
+      "secured",
+      "employment_type",
+      "residence_type",
+      "product_family"
+    ],
+    "derived": [
+      "new_emi",
+      "foir_after",
+      "loan_to_income"
+    ],
+    "actionable": [
+      "requested_amount",
+      "tenure_months",
+      "existing_emi",
+      "credit_utilisation",
+      "enquiries_6m"
+    ]
+  },
+  "excluded_protected_attributes": [
+    "gender",
+    "age",
+    "religion",
+    "caste"
+  ],
+  "approval_threshold": 0.6,
+  "risk_bands": {
+    "low_below": 0.05,
+    "high_from": 0.15
+  },
+  "families": {
+    "approval": "catboost",
+    "default_risk": "logistic_regression",
+    "safe_amount": "catboost",
+    "rate": "xgboost"
+  },
+  "python": "3.11.18",
+  "training_seconds": 184.3
+}

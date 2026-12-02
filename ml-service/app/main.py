@@ -4,12 +4,15 @@ Endpoints (PRD §13):
   GET  /health          liveness, no auth (used by the web app's cold-start check)
   GET  /model-info      versions in use
   POST /extract-report  read, verify and analyse a credit report
-Prediction endpoints (/predict, /early-warning) are added in Milestones 5 and 8.
+  POST /predict         approval, default risk, safe amount, rate + SHAP and counterfactuals
+/early-warning is added in Milestone 8.
 
 Only the Next.js server calls this service, with the X-ML-Secret header.
 """
 
 import logging
+import threading
+from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 import httpx
@@ -19,13 +22,31 @@ from fastapi.responses import JSONResponse
 from app.config import Settings, get_settings
 from app.extraction.pipeline import PARSER_VERSION, run_pipeline
 from app.llm.provider import get_provider
+from app.models.predict import PredictRequest, PredictResponse, predict, warm_up
+from app.models.registry import ModelsUnavailable, get_models
 from app.schemas import ExtractionResult, ExtractRequest
 from app.security import require_secret
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("loanscope.ml")
 
-app = FastAPI(title="LoanScope ML service", version="0.1.0", docs_url=None, redoc_url=None)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Warm the models in the background so /health answers at once on a cold
+    # Hugging Face start, while the first /predict is still fast.
+    def _warm() -> None:
+        try:
+            warm_up()
+            log.info("models_ready")
+        except ModelsUnavailable:
+            log.warning("models_missing: run python -m training.train")
+
+    threading.Thread(target=_warm, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="LoanScope ML service", version="0.1.0", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 PDF_MAGIC = b"%PDF-"
 JPEG_MAGIC = b"\xff\xd8\xff"
@@ -43,8 +64,32 @@ def model_info(settings: Settings = Depends(get_settings)) -> dict:
         "parser_version": PARSER_VERSION,
         "llm_provider": settings.llm_provider if settings.llm_api_key else None,
         "llm_model": settings.llm_model if settings.llm_api_key else None,
-        "models": {},  # filled in Milestone 5
+        "models": _models_info(),
     }
+
+
+def _models_info() -> dict:
+    try:
+        m = get_models()
+    except ModelsUnavailable:
+        return {}
+    return {
+        "version": m.version,
+        "families": m.metadata.get("families"),
+        "trained_at": m.metadata.get("trained_at"),
+        "data_source": m.metadata.get("data_source"),
+    }
+
+
+@app.post("/predict", dependencies=[Depends(require_secret)], response_model=PredictResponse)
+def predict_endpoint(req: PredictRequest) -> PredictResponse:
+    """Approval, default risk, safe amount, rate, SHAP and counterfactuals (PRD §7)."""
+    try:
+        result = predict(req)
+    except ModelsUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "models are not available") from exc
+    log.info("predict products=%d latency_ms=%d", len(req.products), result.latency_ms)
+    return result
 
 
 def sniff_matches(data: bytes, mime_type: str) -> bool:

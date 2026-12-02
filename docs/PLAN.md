@@ -135,15 +135,24 @@ Notes:
 - Optional income-proof upload (Documents) moves to Milestone 11 polish.
 - Tests: 37 pytest, 248 Vitest, 42 Playwright (incl. upload -> analysed, password PDF, name mismatch -> review, expired, tampered, thin file, consent and phone gates, callback auth, no sideways scroll on phones), 2 pgTAP files.
 
-## Milestone 5 — ML models
-- [ ] Dataset download docs (Lending Club, Home Credit, Kaggle Loan Prediction) + unified feature schema + mapping & limitations doc
-- [ ] Synthetic-data fallback generator (Indian credit-report feature space) so the pipeline runs without downloads
-- [ ] Training pipeline: cleaning, features, stratified split, imbalance handling, LogReg / RF / XGBoost / LightGBM / CatBoost comparison, Optuna, calibration
-- [ ] Models: approval, PD (isotonic), safe amount (+ FOIR layer), rate (clipped)
-- [ ] Metrics (ROC-AUC, PR-AUC, F1, KS, Brier, confusion; MAE/RMSE/R²) → `metrics.json`; `model_card.md` per model; versioned artefacts
-- [ ] Fairlearn audit (gender, age group) → report
-- [ ] `/predict`: all models + SHAP top-5 ± + counterfactuals; latency test < 1.5 s
-- [ ] **AC:** metrics.json produced; approval ROC-AUC reported
+## Milestone 5 — ML models ✅ (2026-12-02)
+- [x] Dataset download docs (Lending Club, Home Credit, Kaggle Loan Prediction) + unified feature schema + mapping & limitations doc
+- [x] Synthetic-data fallback generator (Indian credit-report feature space) so the pipeline runs without downloads
+- [x] Training pipeline: cleaning, features, stratified split, imbalance handling, LogReg / RF / XGBoost / LightGBM / CatBoost comparison, Optuna, calibration
+- [x] Models: approval, PD (isotonic), safe amount (+ FOIR layer), rate (clipped)
+- [x] Metrics (ROC-AUC, PR-AUC, F1, KS, Brier, confusion; MAE/RMSE/R²) → `metrics.json`; `model_card.md` per model; versioned artefacts
+- [x] Fairlearn audit (gender, age group) → report
+- [x] `/predict`: all models + SHAP top-5 ± + counterfactuals; latency test < 1.5 s
+- [x] **AC:** metrics.json produced; approval ROC-AUC reported
+
+Notes:
+- Trained on synthetic data (40,000 borrowers, 15 Optuna trials per model) because the Kaggle datasets are not downloaded; mappers for Lending Club, Home Credit and Kaggle Loan Prediction are implemented and tested, and each model switches to real data when its label is available (`training/DATA.md`).
+- Results (held-out): approval CatBoost ROC-AUC 0.975; default risk logistic regression ROC-AUC 0.845; safe amount CatBoost R² 0.98 in rupees; rate XGBoost R² 0.986. Fairness: gender parity ratio 0.97, age-group 0.92 (both within limits).
+- Derived ratios (new EMI, FOIR after the loan, loan-to-income) are computed inside the model pipeline so counterfactuals stay consistent.
+- The safe-amount model learns the safe EMI share of income; rupees are computed exactly and capped by product FOIR and limits.
+- Isolation Forest anomaly score is now attached to every analysed report (info flag for officers).
+- Probabilities are shown within 2–98%; counterfactuals never repeat a change that already works alone.
+- Tests: 51 pytest (incl. FOIR cap, rate band, actionable-only counterfactuals, protected attributes excluded, latency < 1.5 s).
 
 ## Milestone 6 — Eligibility engine + dashboard
 - [ ] Rule-gate engine (TS, shared rule schema with Zod), failed-rule messages

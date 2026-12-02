@@ -9,6 +9,7 @@ FastAPI service that reads credit reports, verifies them and (from Milestone 5) 
 | GET | `/health` | none | Liveness check (used for cold-start detection) |
 | GET | `/model-info` | secret | Parser, LLM and model versions |
 | POST | `/extract-report` | secret | Read, verify and analyse one report |
+| POST | `/predict` | secret | Approval, default risk, safe amount, rate, SHAP and counterfactuals for one or more products |
 
 `/extract-report` body:
 
@@ -43,14 +44,40 @@ The full PAN and phone number never leave the service: outputs contain only mask
 
 - **CRIF repayment timeline**: CRIF marks on-time months with coloured icons that have no text, so only explicit DPD numbers and "not reported" can be read. The LLM reading does not see the icons either.
 - **Experian / Equifax**: the rule-based parser handles the common "Label: value" layout (and our samples). Real layouts vary by channel, so these rely more on the LLM reading, and land in review when confidence is low.
-- **Isolation Forest anomaly score** is added with the models in Milestone 5 (`anomaly_score` is `null` until then).
+- The **Isolation Forest anomaly score** marks unusual combinations of report features with an `unusual_profile` info flag for officers; it does not force a review on its own.
+
+## Models (`/predict`)
+
+Trained artefacts live in `models/<version>/` and ship inside the Docker image; `models/CURRENT` names the version in use. Each version folder has `metrics.json`, `metadata.json`, a `model_card_*.md` per model and `fairness_report.md`.
+
+| Model | What it predicts | Current family (synthetic data) | Held-out result |
+|---|---|---|---|
+| Approval | probability a lender approves (isotonic-calibrated) | CatBoost | ROC-AUC 0.975, KS 0.82 |
+| Default risk | probability of 90+ DPD in 12 months (calibrated); bands Low < 5%, Medium < 15%, High | Logistic regression | ROC-AUC 0.845, KS 0.54 |
+| Safe amount | share of income the new EMI can take, turned into rupees and capped by the product's FOIR | CatBoost | R² 0.98 in rupees, median error 5% |
+| Rate | likely annual rate, clipped to the product's band | XGBoost | R² 0.986, MAE 0.39 pp |
+| Anomaly | Isolation Forest on report features | — | 99.5th-percentile threshold |
+
+Every model is chosen by comparing Logistic Regression/Ridge, Random Forest, XGBoost, LightGBM and CatBoost with cross-validation, then tuned with Optuna. **These numbers come from synthetic data and do not show real-world accuracy** — see `training/DATA.md` for downloading Lending Club, Home Credit and Kaggle data and retraining.
+
+Explanations: SHAP top 5 factors for and against approval (product-level attributes are left out), and counterfactuals that only change what a borrower controls (amount, tenure, existing EMIs, card usage, recent applications). A fast deterministic search finds them; DiCE adds more within a 0.8 s budget. Warm `/predict` latency is well under the 1.5 s target.
+
+Protected attributes (gender, age, religion, caste) are never model inputs; gender and age are used only in the Fairlearn audit.
+
+### Retraining
+
+```bash
+.venv/bin/python -m training.train --rows 40000 --trials 15
+```
+
+A walkthrough notebook is in `training/notebooks/01_training_walkthrough.ipynb`.
 
 ## Local development
 
 ```bash
 cd ml-service
 uv venv -p 3.11 .venv
-uv pip install -p .venv/bin/python -r requirements-dev.txt
+uv pip install -p .venv/bin/python -r requirements-dev.txt   # includes training extras
 cp .env.example .env   # set ML_SERVICE_SECRET and PAN_HASH_PEPPER (same pepper as the web app)
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
