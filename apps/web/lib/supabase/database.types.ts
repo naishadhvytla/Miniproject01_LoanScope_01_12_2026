@@ -515,6 +515,11 @@ isOneToOne: false
               "content": string,"document_id": string,"id": string,"similarity": number,"slug": string,"title": string
             }[]
                            },
+"my_assessment_gate":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "profile_complete": boolean,"report_expires_at": string,"report_id": string
+            }[]
+                           },
 "revoke_my_session":
 { Args: { "target_session": string }; Returns: boolean
                            }

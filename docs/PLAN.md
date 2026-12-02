@@ -155,13 +155,18 @@ Notes:
 - Probabilities are shown within 2–98%; counterfactuals never repeat a change that already works alone.
 - Tests: 51 pytest (incl. FOIR cap, rate band, actionable-only counterfactuals, protected attributes excluded, latency < 1.5 s).
 
-## Milestone 6 — Eligibility engine + dashboard
-- [ ] Rule-gate engine (TS, shared rule schema with Zod), failed-rule messages
-- [ ] Server route: gate checks → ML `/predict` (retry + backoff, cold-start UI) → decision → store assessment + predictions (model_version, expires_at = report expiry)
-- [ ] DB-level enforcement: `can_assess(user)` / `can_apply(user, product)` SQL functions used by RLS / triggers
-- [ ] Eligibility dashboard: locked state, per-product result, SHAP bars, LLM narrative, counterfactuals, "Recommended for you" carousel
-- [ ] Customer dashboard: score card, validity countdown, eligible products, active loans, next EMI, AI tips
-- [ ] **AC + tests:** no report → locked; expired → locked; failed gate shows reason (unit + API + RLS tests)
+## Milestone 6 — Eligibility engine + dashboard ✅ (2026-12-02)
+- [x] Rule-gate engine (TS, product rules validated with Zod), failed-rule messages with "needed" vs "you have"
+- [x] Server route `POST /api/eligibility`: gate checks → ML `/predict` (retry + backoff, "waking up" UI) → decision → store assessment + predictions (model_version, expiry capped at report expiry); identical inputs reuse stored results
+- [x] DB-level enforcement: `private.can_assess()` / `valid_report_id()` and a trigger on `eligibility_assessments` (own report, analysed, unexpired, profile 100%); `my_assessment_gate()` for the UI
+- [x] Eligibility pages: locked state, grouped results, per-product detail with SHAP bars, narrative, conditions and counterfactuals, re-check at another amount/tenure, "Recommended for you" carousel
+- [x] Customer dashboard: score gauge, validity countdown, eligible products, loans, next EMI, improvement tips
+- [x] **AC + tests:** no report → locked; expired → locked; failed gate shows reason (15 unit, 8 pgTAP, 2 Playwright incl. API 409)
+
+Notes:
+- Decision bands as in §0. A request above the safe amount makes an otherwise eligible result "eligible with changes" (borrow up to the safe amount). If even the product minimum is unsafe, the result is not eligible.
+- The narrative is written deterministically from the SHAP factors (no LLM call per product); the assistant (M9) can rephrase it.
+- The overview checks every product at standard amounts without counterfactuals (fast); the product page re-checks one product with counterfactuals. Suggestions that would exceed the safe amount are dropped.
 
 ## Milestone 7 — Applications + officer review
 - [ ] Apply stepper: amount (≤ max_safe_amount), tenure, purpose, co-applicant, collateral; pre-submit summary (EMI, interest, fee, APR, first EMI date, amortisation preview)

@@ -67,3 +67,26 @@ export async function uploadReport(page: Page, file: string, password?: string) 
   await page.getByRole("button", { name: "Upload and analyse" }).click();
   await expect(page).toHaveURL(/\/credit-report\/[0-9a-f-]{36}$/, { timeout: 60_000 });
 }
+
+/** Fill the rest of the profile so it is 100% complete (needed for eligibility). */
+export async function completeProfile(userId: string, overrides: Record<string, unknown> = {}) {
+  const { error } = await admin
+    .from("profiles")
+    .update({
+      phone: "+919876543210",
+      address_line1: "12 MG Road",
+      city: "Guntur",
+      state: "Andhra Pradesh",
+      pincode: "522001",
+      employment_type: "salaried",
+      employer_name: "Acme Technologies",
+      years_in_current_job: 4,
+      monthly_income: 120000,
+      monthly_expenses: 35000,
+      dependants: 1,
+      residence_type: "rented",
+      ...overrides,
+    })
+    .eq("id", userId);
+  if (error) throw error;
+}

@@ -35,8 +35,11 @@ export function AccountActions({ layout = "inline" }: { layout?: "inline" | "sta
             Sign out
           </button>
         </form>
-        <Link href="/profile" className={buttonVariants({ size })}>
+        <Link href="/profile" className={buttonVariants({ variant: layout === "stacked" ? "secondary" : "ghost", size })}>
           My account
+        </Link>
+        <Link href="/dashboard" className={buttonVariants({ size })}>
+          Dashboard
         </Link>
       </div>
     );
@@ -47,7 +50,7 @@ export function AccountActions({ layout = "inline" }: { layout?: "inline" | "sta
       <Link href="/login" className={buttonVariants({ variant: layout === "stacked" ? "secondary" : "ghost", size })}>
         Log in
       </Link>
-      <Link href="/credit-report/upload" className={buttonVariants({ size })}>
+      <Link href="/eligibility" className={buttonVariants({ size })}>
         Check my eligibility
       </Link>
     </div>
