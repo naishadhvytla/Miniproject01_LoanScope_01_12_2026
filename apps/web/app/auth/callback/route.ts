@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-// Email link types we accept here: confirming a new email address (phone
-// users adding email) and one-time sign-in links issued by the server.
+// Email link types we accept here: confirming a changed email address and
+// the sign-in link in the email-code message.
 const EMAIL_LINK_TYPES: EmailOtpType[] = ["email_change", "magiclink", "email"];
 
 /**

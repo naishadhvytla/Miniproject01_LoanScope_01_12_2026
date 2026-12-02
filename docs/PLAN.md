@@ -45,9 +45,10 @@ Logo notes:
   - **Eligible:** all gates pass AND `approval_prob ≥ 0.60` AND risk band ∈ {Low, Medium}
   - **Conditionally Eligible:** gates pass AND (`0.45 ≤ approval_prob < 0.60` and band ≠ High) OR (`approval_prob ≥ 0.60` and band = High). Conditions are generated (lower amount / co-applicant / secured option)
   - **Not Eligible:** otherwise
-- Apply gate = valid `analysed` report (≤ 90 days) + profile 100% + `phone_verified` + email present (PRD §3.3) + assessment status **`Eligible` only** (PRD §1/§8 wins over the build prompt's "Conditionally Eligible with conditions met"). Conditionally Eligible users see the conditions and can re-assess after changing them.
+- Apply gate = valid `analysed` report (≤ 90 days) + profile 100% (includes a mobile number) + verified email (every account has one) + assessment status **`Eligible` only** (PRD §1/§8 wins over the build prompt's "Conditionally Eligible with conditions met"). Conditionally Eligible users see the conditions and can re-assess after changing them.
 - PAN: a full PAN on the report (CIBIL shows it) → SHA-256 hash compared with the profile hash. A masked PAN (CRIF shows `AU******4F`) → visible characters compared with the profile PAN's characters at the same positions. Only masked + hashed values are stored.
 - Tamper detection treats **browser print-to-PDF** (Chrome/Skia producer) as **normal**, because genuine bureau downloads are produced that way. Strong signals: editor producers (e.g. PDF editors), `ModDate ≠ CreationDate`, mixed fonts inside value fields, score outside bureau range, totals that do not add up. Reports from aggregators ("Powered by CRIF", etc.) are accepted, and the source is recorded.
+- **Sign-in (changed 2026-12-02, owner's request):** phone/SMS sign-in and the SMS provider (Twilio) are removed. Sign-in is Google or a 6-digit email code, so every account has a verified email. PRD §3's phone OTP and "verified phone before upload" do not apply: the mobile number is a customer-entered contact field (E.164, counted in profile completeness) with no SMS verification, and notifications are in-app + email only.
 - Counterfactuals: DiCE (random method) on actionable features with a time budget. If it times out, fall back to a deterministic search (amount ↓ / tenure ↑ / utilisation ↓) so `/predict` stays < 1.5 s.
 
 ### 0.3 Data & privacy notes
@@ -80,20 +81,20 @@ Notes:
 
 ## Milestone 2 — Auth & Profile ✅ (2026-12-02)
 - [x] `@supabase/ssr` clients (browser / server / middleware), protected route middleware → `/login?next=…`
-- [x] Login page: Google OAuth + phone OTP (E.164, +91 default, 30 s resend cooldown, 5/hour notice)
-- [x] Account linking: Google users verify phone; phone users add email (Google link or email OTP)
+- [x] Login page: Google OAuth + email one-time code (30 s resend cooldown, 5/hour notice). Phone/SMS sign-in was removed on 2026-12-02 (see Decisions).
+- [x] Account linking: email-code users can link Google (phone linking removed with SMS sign-in)
 - [x] `/profile`: Personal, Employment, Financials, Documents, Consents, Security sections; Zod + React Hook Form
 - [x] PAN handling: mask `XXXXX1234F` + HMAC-SHA256 with a server pepper — never stored in plain text; duplicate PAN on another account rejected
 - [x] Completeness meter (server-computed, stored in `profiles.completeness`)
 - [x] Consents (DPDP): grant/revoke with versions; revoking report-storage consent deletes stored reports
 - [x] Active sessions list, logout everywhere, delete account (hard delete PII, anonymise audit rows)
-- [x] **AC:** user signs in both ways, links phone, completes profile
-- [!] Owner: Google Cloud OAuth client, Twilio Verify service, Supabase provider settings (steps in README → Sign-in)
+- [x] **AC:** user signs in (Google or email code), completes profile
+- [!] Owner: Google Cloud OAuth client, custom SMTP (Resend) and email templates, Supabase provider settings (steps in README → Sign-in)
 
 Notes:
-- Login: Google + phone code; local dev uses fixed test codes (README → Sign-in). The login page hides nothing: if Google is not enabled on the server it says so.
-- Phone users add email by a confirmation link (works with Supabase's default email template, which free projects cannot customise) or by linking Google.
-- `phone_verified` and `email` are synced from Supabase Auth by a database trigger, so they cannot be faked from the client.
+- Login: Google + email code; locally the codes land in the Mailpit viewer (README → Sign-in). The login page hides nothing: if Google is not enabled on the server it says so.
+- The sign-in email carries the code (works on any device) and a `token_hash` link (works in any browser), from `supabase/templates/sign_in_code.html`.
+- `email` is synced from Supabase Auth by a database trigger, so it cannot be faked from the client. The mobile number is entered in Personal details.
 - Sessions: `list_my_sessions()` / `revoke_my_session()` read `auth.sessions` for the caller only. A revoked device keeps access until its access token expires (≤ 1 hour).
 - Account deletion removes files, cascades all personal rows, and keeps anonymised audit rows (actor and entity ids cleared).
 - Optional income-proof upload (Documents) moves to Milestone 4 with the report upload flow.
@@ -127,7 +128,7 @@ Notes:
 - [x] **AC:** samples produce valid JSON; mismatched name → `needs_review`
 
 Notes:
-- Flow: browser uploads to private Storage -> `POST /api/credit-reports` (gates: verified phone, 3 consents, 5 uploads/day, file signature, 10 MB) -> ML `/extract-report` with a 10-minute signed URL and a callback -> `POST /api/ml/report-result` (shared secret, Zod-validated, idempotent) writes the report, accounts, enquiries, insights and a notification. Rejected files are deleted at once (data minimisation).
+- Flow: browser uploads to private Storage -> `POST /api/credit-reports` (gates: 3 consents, 5 uploads/day, file signature, 10 MB) -> ML `/extract-report` with a 10-minute signed URL and a callback -> `POST /api/ml/report-result` (shared secret, Zod-validated, idempotent) writes the report, accounts, enquiries, insights and a notification. Rejected files are deleted at once (data minimisation).
 - Parsers were checked locally against the owner's real CIBIL and CRIF reports (never committed); synthetic SAMPLE fixtures cover CIBIL, CRIF and Experian-style layouts.
 - With `LLM_API_KEY` set, Claude reads every report as a cross-check (structured output, report text treated as untrusted data); without it the rule-based parsers run alone.
 - The PDF summary is the browser's print-to-PDF of a print-styled page, so no report data goes to another service.
@@ -174,7 +175,7 @@ Notes:
 - [ ] Repayments page: statuses, progress ring, prepayment simulation, foreclosure quote
 - [ ] Razorpay test checkout + webhook (signature verify, idempotent) → mark paid
 - [ ] Early-warning model + daily Netlify scheduled function; nudges
-- [ ] Notifications: in-app, email (Resend), SMS (Twilio) for key events; EMI-due-in-3-days job; report-expiry job
+- [ ] Notifications: in-app and email (Resend) for key events; EMI-due-in-3-days job; report-expiry job (no SMS)
 - [!] Owner: Razorpay test keys, Resend key
 
 ## Milestone 9 — AI Assistant
@@ -208,7 +209,6 @@ Notes:
 ## 12. Owner actions checklist (filled in as milestones need them)
 - [ ] Supabase cloud project (URL, anon key, service-role key) — account exists
 - [ ] Google Cloud OAuth client (web) → Supabase Google provider
-- [ ] Twilio account + **Verify** service SID → Supabase Phone provider
 - [ ] Anthropic API key
 - [ ] Razorpay test-mode keys + webhook secret (optional — mock provider used until then)
 - [ ] Resend API key + sender domain (optional — console fallback until then)

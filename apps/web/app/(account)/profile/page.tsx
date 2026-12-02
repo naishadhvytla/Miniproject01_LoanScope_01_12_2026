@@ -12,7 +12,6 @@ import { PersonalForm } from "@/components/profile/personal-form";
 import { ProfileSection } from "@/components/profile/section";
 import { SessionsPanel } from "@/components/profile/sessions-panel";
 import { SignInMethods } from "@/components/profile/sign-in-methods";
-import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { getAuthProviders } from "@/lib/auth/providers";
 import { getMyProfile, requireUser } from "@/lib/auth/session";
@@ -70,15 +69,6 @@ export default async function ProfilePage() {
         <CompletenessMeter percent={percent} requirements={requirements} />
       </div>
 
-      {!profile.phone_verified && (
-        <Alert tone="warning" className="mt-5" title="Verify your mobile number">
-          You need a verified mobile number before uploading a credit report.{" "}
-          <a href="#sign-in" className="font-medium text-accent underline">
-            Verify it now
-          </a>
-        </Alert>
-      )}
-
       <div className="mt-10 grid gap-10 lg:grid-cols-[13rem_1fr]">
         <nav aria-label="Account sections" className="hidden lg:block">
           <ul className="sticky top-24 space-y-1 text-sm">
@@ -99,6 +89,7 @@ export default async function ProfilePage() {
                 full_name: profile.full_name ?? "",
                 dob: profile.dob ?? "",
                 gender: (profile.gender ?? "") as "",
+                phone: nationalPhone(profile.phone),
                 address_line1: profile.address_line1 ?? "",
                 address_line2: profile.address_line2 ?? "",
                 city: profile.city ?? "",
@@ -174,10 +165,7 @@ export default async function ProfilePage() {
 
           <ProfileSection id="sign-in" title="Sign-in and security">
             <SignInMethods
-              phone={profile.phone}
-              phoneVerified={profile.phone_verified}
               email={profile.email}
-              pendingEmail={user.new_email ?? null}
               googleLinked={googleLinked}
               googleEnabled={providers.google}
             />
@@ -194,4 +182,10 @@ export default async function ProfilePage() {
       </div>
     </Container>
   );
+}
+
+/** +919876543210 -> "9876543210" for the form (other countries keep their prefix). */
+function nationalPhone(phone: string | null): string {
+  if (!phone) return "";
+  return phone.startsWith("+91") && phone.length === 13 ? phone.slice(3) : phone;
 }

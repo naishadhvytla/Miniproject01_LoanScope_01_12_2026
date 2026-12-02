@@ -25,7 +25,8 @@ export default defineConfig({
           timeout: 120_000,
         },
         {
-          command: "cd ../../ml-service && .venv/bin/uvicorn app.main:app --port 8000",
+          // LLM off in e2e: deterministic results and no paid API calls.
+          command: "cd ../../ml-service && LLM_API_KEY= .venv/bin/uvicorn app.main:app --port 8000",
           url: "http://127.0.0.1:8000/health",
           reuseExistingServer: true,
           timeout: 60_000,

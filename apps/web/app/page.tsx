@@ -15,8 +15,8 @@ export const revalidate = 3600;
 
 const steps = [
   {
-    title: "Sign in and verify your phone",
-    body: "Use Google or a one-time code on your mobile number. We verify the number before any report is read.",
+    title: "Sign in",
+    body: "Use Google or a one-time code sent to your email. No password to remember.",
   },
   {
     title: "Upload your credit report",

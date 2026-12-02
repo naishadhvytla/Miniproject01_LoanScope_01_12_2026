@@ -6,7 +6,7 @@ import { publicEnv } from "@/lib/env";
  * public /auth/v1/settings endpoint so the login page never offers a button
  * that would fail. Cached for 5 minutes.
  */
-export async function getAuthProviders(): Promise<{ google: boolean; phone: boolean }> {
+export async function getAuthProviders(): Promise<{ google: boolean; email: boolean }> {
   try {
     const res = await fetch(`${publicEnv.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
       headers: { apikey: publicEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY },
@@ -14,9 +14,9 @@ export async function getAuthProviders(): Promise<{ google: boolean; phone: bool
     });
     if (!res.ok) throw new Error(String(res.status));
     const settings = (await res.json()) as { external?: Record<string, boolean> };
-    return { google: Boolean(settings.external?.google), phone: Boolean(settings.external?.phone) };
+    return { google: Boolean(settings.external?.google), email: Boolean(settings.external?.email) };
   } catch {
     // If the check fails, show both and let Supabase report the real error.
-    return { google: true, phone: true };
+    return { google: true, email: true };
   }
 }

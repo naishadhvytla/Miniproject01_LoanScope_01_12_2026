@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/brand/logo";
 import { GoogleButton } from "@/components/auth/google-button";
-import { PhoneOtpForm } from "@/components/auth/phone-otp-form";
+import { EmailCodeForm } from "@/components/auth/email-code-form";
 import { Container } from "@/components/layout/container";
 import { Alert } from "@/components/ui/alert";
 import { getAuthProviders } from "@/lib/auth/providers";
@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: Props) {
           <LogoMark className="size-10 text-navy dark:text-white" />
           <h1 className="mt-5 text-2xl font-semibold">Sign in to LoanScope</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            New here? Signing in creates your account. You&apos;ll verify your mobile number before uploading a report.
+            New here? Signing in creates your account. No password needed.
           </p>
 
           {params.error && (
@@ -39,10 +39,10 @@ export default async function LoginPage({ searchParams }: Props) {
             <GoogleButton next={next} enabled={providers.google} />
             <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
               <span className="h-px flex-1 bg-line" />
-              or use your mobile number
+              or use your email
               <span className="h-px flex-1 bg-line" />
             </div>
-            <PhoneOtpForm mode="signin" next={next} />
+            <EmailCodeForm next={next} />
           </div>
         </div>
         <p className="mt-5 px-2 text-xs leading-relaxed text-muted-foreground">

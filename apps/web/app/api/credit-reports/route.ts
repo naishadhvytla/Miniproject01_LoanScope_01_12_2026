@@ -35,15 +35,11 @@ export async function POST(request: NextRequest) {
   const admin = createSupabaseAdminClient();
   const removeUpload = () => admin.storage.from("credit-reports").remove([storagePath]);
 
-  // Gates (PRD §3.3, §4, §5.1): verified phone and the three consents.
-  const [{ data: profile }, { data: consentRows }] = await Promise.all([
-    admin.from("profiles").select("phone_verified").eq("id", user.id).single(),
-    admin.from("consents").select("type, granted, granted_at, revoked_at, created_at").eq("user_id", user.id),
-  ]);
-  if (!profile?.phone_verified) {
-    await removeUpload();
-    return NextResponse.json({ error: "Verify your mobile number before uploading a report." }, { status: 403 });
-  }
+  // Gate (PRD §4, §5.1): the three consents. (Sign-in itself verifies the email.)
+  const { data: consentRows } = await admin
+    .from("consents")
+    .select("type, granted, granted_at, revoked_at, created_at")
+    .eq("user_id", user.id);
   const consents = currentConsents(consentRows ?? []);
   if (REQUIRED_FOR_UPLOAD.some((t) => !consents[t]?.granted)) {
     await removeUpload();
