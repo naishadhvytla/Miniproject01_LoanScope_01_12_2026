@@ -12,7 +12,7 @@ import { formatINR } from "@/lib/format/inr";
 export function ScheduleTable({ years, schedule }: { years: YearRow[]; schedule: ScheduleRow[] }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[34rem] text-sm tabular-nums">
         <caption className="sr-only">Repayment schedule by year</caption>
         <thead>

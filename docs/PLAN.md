@@ -112,19 +112,28 @@ Notes:
 - APR includes 18% GST on processing fees. Tax estimator follows the old regime (24(b) ₹2 L cap, 80C ₹1.5 L shared, 80E full interest); the new regime gives no deduction for these.
 - Tests: 220+ unit, 32 Playwright (catalogue, account, calculators incl. no sideways scroll on phones).
 
-## Milestone 4 — ML service v1 (extraction + verification)
-- [ ] FastAPI skeleton (Python 3.11), shared-secret header auth, Pydantic models, `/health`, `/model-info`, Dockerfile for HF Spaces
-- [ ] Text extraction (PyMuPDF → pdfplumber fallback → Tesseract OCR for images / no text layer), encrypted PDF password in memory only
-- [ ] Bureau detection (CIBIL / Experian / Equifax / CRIF, incl. aggregator-issued)
-- [ ] Deterministic regex parsers per layout + LLM structured extraction (strict JSON schema, report text wrapped as untrusted data); merge with per-field confidence
-- [ ] Derived features (pure Python, unit-tested)
-- [ ] Verification: name fuzzy ≥ 85, DOB exact, PAN hash / masked-pattern match, 90-day validity
-- [ ] Tamper checks (metadata, fonts, ranges, totals) + Isolation Forest anomaly score
-- [ ] Synthetic sample PDF generator (CIBIL, CRIF, Experian styles; personas)
-- [ ] Next.js upload route: consent, type sniffing, 10 MB limit, storage upload, status updates via Realtime
-- [ ] `/credit-report/[id]` insights page: gauge, factor cards, accounts table, enquiries timeline, DPD heatmap, AI improvement plan, summary PDF
-- [ ] pytest suite
-- [ ] **AC:** samples produce valid JSON; mismatched name → `needs_review`
+## Milestone 4 — ML service v1 (extraction + verification) ✅ (2026-12-02)
+- [x] FastAPI skeleton (Python 3.11), shared-secret header auth, Pydantic models, `/health`, `/model-info`, Dockerfile for HF Spaces
+- [x] Text extraction (PyMuPDF → pdfplumber fallback → Tesseract OCR for images / no text layer), encrypted PDF password in memory only
+- [x] Bureau detection (CIBIL / Experian / Equifax / CRIF, incl. aggregator-issued)
+- [x] Deterministic regex parsers per layout + LLM structured extraction (strict JSON schema, report text wrapped as untrusted data); merge with per-field confidence
+- [x] Derived features (pure Python, unit-tested)
+- [x] Verification: name fuzzy ≥ 85, DOB exact, PAN hash / masked-pattern match, 90-day validity
+- [x] Tamper checks (metadata, fonts, ranges, totals, incremental saves); Isolation Forest anomaly score moves to M5 with the other models
+- [x] Synthetic sample PDF generator (CIBIL, CRIF, Experian styles; personas)
+- [x] Next.js upload route: consent, type sniffing, 10 MB limit, storage upload, status updates via Realtime
+- [x] `/credit-report/[id]` insights page: gauge, factor cards, accounts table, enquiries timeline, DPD heatmap, AI improvement plan, summary PDF
+- [x] pytest suite
+- [x] **AC:** samples produce valid JSON; mismatched name → `needs_review`
+
+Notes:
+- Flow: browser uploads to private Storage -> `POST /api/credit-reports` (gates: verified phone, 3 consents, 5 uploads/day, file signature, 10 MB) -> ML `/extract-report` with a 10-minute signed URL and a callback -> `POST /api/ml/report-result` (shared secret, Zod-validated, idempotent) writes the report, accounts, enquiries, insights and a notification. Rejected files are deleted at once (data minimisation).
+- Parsers were checked locally against the owner's real CIBIL and CRIF reports (never committed); synthetic SAMPLE fixtures cover CIBIL, CRIF and Experian-style layouts.
+- With `LLM_API_KEY` set, Claude reads every report as a cross-check (structured output, report text treated as untrusted data); without it the rule-based parsers run alone.
+- The PDF summary is the browser's print-to-PDF of a print-styled page, so no report data goes to another service.
+- The Docker image was built and smoke-tested (health, auth, Tesseract, uid 1000). Inside this sandbox the build needs the proxy CA (a local-only Dockerfile copy); Hugging Face builds the committed Dockerfile as-is.
+- Optional income-proof upload (Documents) moves to Milestone 11 polish.
+- Tests: 37 pytest, 248 Vitest, 42 Playwright (incl. upload -> analysed, password PDF, name mismatch -> review, expired, tampered, thin file, consent and phone gates, callback auth, no sideways scroll on phones), 2 pgTAP files.
 
 ## Milestone 5 — ML models
 - [ ] Dataset download docs (Lending Club, Home Credit, Kaggle Loan Prediction) + unified feature schema + mapping & limitations doc

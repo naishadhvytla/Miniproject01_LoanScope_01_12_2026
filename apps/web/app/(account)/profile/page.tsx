@@ -145,7 +145,9 @@ export default async function ProfilePage() {
                     <span className="flex items-center gap-3">
                       <FileText className="size-5 text-muted-foreground" aria-hidden="true" />
                       <span>
-                        <span className="block font-medium uppercase">{r.bureau ?? "Credit report"}</span>
+                        <Link href={`/credit-report/${r.id}`} className="block font-medium uppercase hover:text-accent">
+                          {r.bureau ?? "Credit report"}
+                        </Link>
                         <span className="block text-sm text-muted-foreground">
                           Uploaded {dateFmt.format(new Date(r.created_at))}
                           {r.expires_at && `, valid until ${dateFmt.format(new Date(r.expires_at))}`}

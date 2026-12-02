@@ -11,7 +11,7 @@ export async function SiteHeader() {
   const catalogue = await getCatalogue();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
+    <header className="sticky top-0 z-40 border-b border-line print:hidden bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"

@@ -12,12 +12,13 @@ AI-driven loan guidance and application platform. Users upload their own credit 
 
 ```
 apps/web/        Next.js 15 app (Netlify)
+ml-service/      Python FastAPI service: report extraction, verification, models (Hugging Face Spaces)
 supabase/        SQL migrations, seed, catalogue source, pgTAP tests
 brand/           LoanScope brand kit
 docs/            Plan, architecture and diagrams
 ```
 
-The ML service (`ml-service/`) arrives in Milestone 4. A complete beginner guide (Supabase cloud, Google OAuth, Twilio Verify, Hugging Face and Netlify deploys) is written in Milestone 11; the steps below cover local development.
+The ML service is in `ml-service/` (see its [README](ml-service/README.md)). A complete beginner guide (Supabase cloud, Google OAuth, Twilio Verify, Hugging Face and Netlify deploys) is written in Milestone 11; the steps below cover local development.
 
 ## Local development
 
@@ -57,7 +58,39 @@ For local development fill in:
 | `NEXT_PUBLIC_APP_URL` / `APP_URL` | `http://localhost:3000` |
 | `PAN_HASH_PEPPER` | any random string of 16+ characters |
 
-### 5. Run
+### 5. Start the ML service
+
+Report uploads are analysed by the Python service. In a second terminal:
+
+```bash
+cd ml-service
+```
+
+```bash
+uv venv -p 3.11 .venv && uv pip install -p .venv/bin/python -r requirements-dev.txt
+```
+
+```bash
+cp .env.example .env
+```
+
+Set the same random `ML_SERVICE_SECRET` in `ml-service/.env` and `apps/web/.env.local`, the same `PAN_HASH_PEPPER` in both, and add `ML_SERVICE_URL=http://127.0.0.1:8000` to `apps/web/.env.local`. Then:
+
+```bash
+.venv/bin/uvicorn app.main:app --port 8000
+```
+
+Optional: set `LLM_API_KEY` (your Anthropic key) in `ml-service/.env` so Claude cross-checks every report.
+
+Synthetic sample reports to upload (fake data, dated today):
+
+```bash
+.venv/bin/python -m samples.generate --out samples/output
+```
+
+The "prime" sample matches a profile named **Asha Rao**, born **10 May 1994**, PAN **ABCDE1234F**; the protected copy's password is `10051994`.
+
+### 6. Run
 
 ```bash
 pnpm dev
@@ -134,7 +167,8 @@ pnpm build && pnpm test:e2e
 
 - `pnpm test` — unit tests (Vitest): formatting, catalogue rules, finance formulas.
 - `pnpm db:test` — database tests (pgTAP): row level security on every table.
-- `pnpm test:e2e` — browser tests (Playwright) against a production build; needs the local database running.
+- `pnpm test:e2e` — browser tests (Playwright) against a production build; needs the local database running and `ml-service/.venv` installed (Playwright starts the ML service itself).
+- `cd ml-service && .venv/bin/python -m pytest` — ML service tests (parsers, features, verification, tamper checks, API).
 
 ## Editing the loan catalogue
 

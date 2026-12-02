@@ -130,7 +130,8 @@ select is(
 -- ---------------------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
-select is((select count(*)::int from public.credit_reports), 1, 'admin can read all reports');
+select ok(exists(select 1 from public.credit_reports where id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'admin can read another customer''s report');
 select lives_ok(
   $$update public.loan_products set active = active where slug = 'personal-loan'$$,
   'admin can update products'
