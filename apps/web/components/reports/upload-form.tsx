@@ -72,7 +72,11 @@ export function UploadForm({ userId }: { userId: string }) {
     const { error: uploadError } = await supabase.storage.from("credit-reports").upload(path, file, { contentType: mime, upsert: false });
     if (uploadError) {
       setStage("pick");
-      return setError("The upload failed. Check your connection and try again.");
+      const reason = uploadError.message?.toLowerCase() ?? "";
+      if (reason.includes("bucket not found")) return setError("Report storage is not set up on the server yet. Please tell the site owner (storage bucket missing).");
+      if (reason.includes("row-level security") || reason.includes("unauthorized")) return setError("You're not allowed to upload here. Sign out and back in, then try again.");
+      if (reason.includes("exceeded") || reason.includes("too large") || reason.includes("payload")) return setError("The file is too large. The limit is 10 MB.");
+      return setError(`The upload failed (${uploadError.message}). Check your connection and try again.`);
     }
 
     const res = await fetch("/api/credit-reports", {
