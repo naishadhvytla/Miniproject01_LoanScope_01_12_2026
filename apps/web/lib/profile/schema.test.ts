@@ -7,7 +7,7 @@ type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 
 const empty: Profile = {
   id: "u1", role: "customer", full_name: null, dob: null, gender: null, pan_masked: null, pan_hash: null,
-  phone: null, phone_verified: false, email: null, address_line1: null, address_line2: null, city: null,
+  phone: null, email: null, address_line1: null, address_line2: null, city: null,
   state: null, pincode: null, employment_type: null, employer_name: null, profession: null,
   years_in_current_job: null, total_experience_years: null, monthly_income: null, other_income: null,
   monthly_expenses: null, existing_emis: null, existing_emis_overridden: false, dependants: null,
@@ -16,7 +16,7 @@ const empty: Profile = {
 
 const complete: Profile = {
   ...empty, full_name: "Asha Rao", dob: "1994-05-10", pan_masked: "XXXXX1234F", pan_hash: "a".repeat(64),
-  phone: "919999900001", phone_verified: true, email: "asha@example.test", address_line1: "12 MG Road",
+  phone: "+919876543210", email: "asha@example.test", address_line1: "12 MG Road",
   city: "Guntur", state: "Andhra Pradesh", pincode: "522001", employment_type: "salaried",
   employer_name: "Acme", years_in_current_job: 3, monthly_income: 80000, monthly_expenses: 25000,
   existing_emis: 0, dependants: 1, residence_type: "rented",
@@ -31,13 +31,18 @@ describe("ageOn", () => {
 
 describe("personalSchema", () => {
   const valid = {
-    full_name: "Asha Rao", dob: "1994-05-10", gender: "", address_line1: "12 MG Road", address_line2: "",
+    full_name: "Asha Rao", dob: "1994-05-10", gender: "", phone: "98765 43210", address_line1: "12 MG Road", address_line2: "",
     city: "Guntur", state: "Andhra Pradesh", pincode: "522001",
   };
   it("accepts a valid section and turns blanks into null", () => {
     const parsed = personalSchema.parse(valid);
     expect(parsed.gender).toBeNull();
     expect(parsed.address_line2).toBeNull();
+    expect(parsed.phone).toBe("+919876543210");
+  });
+  it("requires a valid mobile number", () => {
+    expect(personalSchema.safeParse({ ...valid, phone: "" }).success).toBe(false);
+    expect(personalSchema.safeParse({ ...valid, phone: "12345" }).success).toBe(false);
   });
   it("rejects minors, bad PIN codes and unknown states", () => {
     const year = new Date().getFullYear() - 10;

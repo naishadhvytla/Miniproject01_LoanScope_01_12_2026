@@ -29,6 +29,14 @@ export function PersonalForm({ defaults }: { defaults: PersonalInput }) {
             <option value="other">Other</option>
           </Select>
         </Field>
+        <Field id="phone" label="Mobile number" hint="So lenders can reach you about an application. We never text you." error={errorOf("phone")}>
+          <div className="flex">
+            <span className="inline-flex items-center rounded-l-lg border border-r-0 border-line-strong bg-muted px-3 text-sm text-muted-foreground">
+              +91
+            </span>
+            <Input {...register("phone")} {...fieldAria("phone", errorOf("phone"))} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="98765 43210" className="rounded-l-none" />
+          </div>
+        </Field>
         <Field id="address_line1" label="Address" error={errorOf("address_line1")} className="sm:col-span-2">
           <Input {...register("address_line1")} {...fieldAria("address_line1", errorOf("address_line1"))} autoComplete="address-line1" placeholder="House number, street" />
         </Field>

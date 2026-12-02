@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizePhone } from "@/lib/auth/phone";
 import { employmentTypes } from "@/lib/catalogue/rules";
 import { INDIAN_STATES } from "./india";
 
@@ -50,6 +51,15 @@ export const personalSchema = z.object({
     .enum(["male", "female", "other", "prefer_not_to_say", ""])
     .transform((v) => (v === "" ? null : v))
     .nullable(),
+  // Contact number for lenders. Entered by the customer; not verified by SMS.
+  phone: z.string().transform((value, ctx) => {
+    const result = normalizePhone(value);
+    if (!result.ok) {
+      ctx.addIssue({ code: "custom", message: result.error });
+      return z.NEVER;
+    }
+    return result.e164;
+  }),
   address_line1: z.string().trim().min(3, "Enter your address").max(200),
   address_line2: optionalText(200),
   city: z.string().trim().min(2, "Enter your city").max(80),

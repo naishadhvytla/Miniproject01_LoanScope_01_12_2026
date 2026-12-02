@@ -6,6 +6,7 @@
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 type LocalStatus = { API_URL: string; SECRET_KEY: string; MAILPIT_URL: string };
@@ -46,19 +47,21 @@ export const admin = createClient(SUPABASE_URL, status.SECRET_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-/** Test phone numbers configured with fixed codes in supabase/config.jsonc. */
-export const TEST_PHONES = { signup: "9999900001", link: "9999900002", other: "9999900003" } as const;
-export const TEST_OTP = "123456";
+/** Test email addresses. Local Supabase delivers mail to Mailpit, nothing is sent. */
+export const TEST_EMAILS = {
+  account: "account.e2e@example.test",
+  other: "other.e2e@example.test",
+  reports: "reports.e2e@example.test",
+  mobile: "mobile.e2e@example.test",
+} as const;
 
-/** Delete any user holding this phone or email so each test starts clean. */
-export async function deleteUsersMatching({ phone, email }: { phone?: string; email?: string }) {
+/** Delete any user holding this email so each test starts clean. */
+export async function deleteUsersMatching({ email }: { email: string }) {
   for (let page = 1; page < 20; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw error;
     for (const u of data.users) {
-      const phoneMatch = phone && u.phone === `91${phone}`;
-      const emailMatch = email && u.email === email;
-      if (phoneMatch || emailMatch) await admin.auth.admin.deleteUser(u.id);
+      if (u.email === email) await admin.auth.admin.deleteUser(u.id);
     }
     if (data.users.length < 200) break;
   }
@@ -72,29 +75,45 @@ export async function magicLinkPath(email: string, next: string) {
   return `/auth/callback?token_hash=${tokenHash}&type=magiclink&next=${encodeURIComponent(next)}`;
 }
 
-/** Wait for an email to arrive in Mailpit and return the first auth link in it. */
-export async function latestAuthLink(to: string, timeoutMs = 15_000): Promise<string> {
+/** Remove earlier emails to this address, so the next code read is the new one. */
+export async function clearMailboxFor(to: string) {
+  await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`, { method: "DELETE" });
+}
+
+/** Wait for the sign-in email in Mailpit and return its 6-digit code. */
+export async function latestSignInCode(to: string, timeoutMs = 15_000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const res = await fetch(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
     const body = (await res.json()) as { messages?: { ID: string }[] };
     const id = body.messages?.[0]?.ID;
     if (id) {
-      const msg = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)).json()) as { HTML?: string; Text?: string };
-      const content = `${msg.HTML ?? ""} ${msg.Text ?? ""}`;
-      const match = content.match(/https?:\/\/[^\s"'<>]+\/auth\/v1\/verify[^\s"'<>]+/);
-      if (match) return match[0].replaceAll("&amp;", "&");
+      const msg = (await (await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)).json()) as { Text?: string };
+      const match = (msg.Text ?? "").match(/\b(\d{6})\b/);
+      if (match) return match[1]!;
     }
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 300));
   }
-  throw new Error(`No auth email for ${to}`);
+  throw new Error(`No sign-in email for ${to}`);
 }
 
-export async function clearMailbox() {
-  await fetch(`${MAILPIT_URL}/api/v1/messages`, { method: "DELETE" });
-}
-
-export async function profileByPhone(phone: string) {
-  const { data } = await admin.from("profiles").select("*").eq("phone", `91${phone}`).maybeSingle();
+export async function profileByEmail(email: string) {
+  const { data } = await admin.from("profiles").select("*").eq("email", email).maybeSingle();
   return data;
+}
+
+/**
+ * Sign in through the real login page with an email code. Starts on `start`
+ * (a protected page or /login?next=...) and waits for `expectUrl`.
+ */
+export async function signInWithEmailCode(page: Page, email: string, start = "/profile", expectUrl: RegExp = /\/profile$/) {
+  await clearMailboxFor(email);
+  await page.goto(start);
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByLabel("Verification code")).toBeVisible();
+  await page.getByLabel("Verification code").fill(await latestSignInCode(email));
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await expect(page).toHaveURL(expectUrl);
 }

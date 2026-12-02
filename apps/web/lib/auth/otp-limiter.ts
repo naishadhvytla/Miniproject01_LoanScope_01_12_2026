@@ -1,5 +1,5 @@
 /**
- * Client-side OTP send limiter (PRD §3.5): a 30-second resend cooldown and a
+ * Client-side sign-in code send limiter (PRD §3.5): a 30-second resend cooldown and a
  * visible budget of 5 codes per hour. Supabase enforces the real limits on
  * the server; this only keeps the UI honest and stops accidental spamming.
  */

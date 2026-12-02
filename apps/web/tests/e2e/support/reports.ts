@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, type Page } from "@playwright/test";
-import { admin, deleteUsersMatching, profileByPhone, TEST_OTP } from "./local-supabase";
+import { admin, deleteUsersMatching, profileByEmail, signInWithEmailCode } from "./local-supabase";
 
 const ML_DIR = resolve(process.cwd(), "../../ml-service");
 let samplesDir: string | null = null;
@@ -32,17 +32,12 @@ function localPepper(): string {
 /** The "prime" sample persona: ASHA RAO, born 10 May 1994, PAN ABCDE1234F. */
 export const ASHA = { full_name: "Asha Rao", dob: "1994-05-10", pan: "ABCDE1234F" };
 
-/** Sign in with a test phone and give the profile the persona's details. */
-export async function signInAsCustomer(page: Page, phone: string, persona = ASHA, { consents = true } = {}) {
-  await deleteUsersMatching({ phone });
-  await page.goto("/login?next=/profile");
-  await page.getByLabel("Mobile number").fill(phone);
-  await page.getByRole("button", { name: "Send code" }).click();
-  await page.getByLabel("Verification code").fill(TEST_OTP);
-  await page.getByRole("button", { name: "Verify and sign in" }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+/** Sign in with a test email code and give the profile the persona's details. */
+export async function signInAsCustomer(page: Page, email: string, persona = ASHA, { consents = true } = {}) {
+  await deleteUsersMatching({ email });
+  await signInWithEmailCode(page, email, "/login?next=/profile");
 
-  const profile = await profileByPhone(phone);
+  const profile = await profileByEmail(email);
   const pepper = localPepper();
   await admin
     .from("profiles")

@@ -16,7 +16,7 @@ export function profileRequirements(p: Profile): Requirement[] {
     { key: "full_name", label: "Full name", section: "personal", done: p.full_name !== null },
     { key: "dob", label: "Date of birth", section: "personal", done: p.dob !== null },
     { key: "pan", label: "PAN", section: "personal", done: p.pan_hash !== null },
-    { key: "phone_verified", label: "Verified mobile number", section: "sign-in", done: p.phone_verified },
+    { key: "phone", label: "Mobile number", section: "personal", done: p.phone !== null },
     { key: "email", label: "Email address", section: "sign-in", done: p.email !== null },
     { key: "address", label: "Address", section: "personal", done: p.address_line1 !== null },
     { key: "city_state", label: "City and state", section: "personal", done: p.city !== null && p.state !== null },

@@ -228,7 +228,8 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // Local only: generous so end-to-end tests can sign in many times.
+      "email_sent": 200,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -282,13 +283,19 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Sign-in emails carry a 6-digit code (typed into the login page, works on
+      // any device) and a sign-in link. Copy these templates into the cloud
+      // project once custom SMTP is set up (README -> Sign-in).
+      "template": {
+        "confirmation": {
+          "subject": "Your LoanScope sign-in code",
+          "content_path": "./supabase/templates/sign_in_code.html"
+        },
+        "magic_link": {
+          "subject": "Your LoanScope sign-in code",
+          "content_path": "./supabase/templates/sign_in_code.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
@@ -301,25 +308,10 @@
     },
 
     "sms": {
-      // Phone sign-in (PRD §3). In the cloud project this uses Twilio Verify,
-      // configured in the dashboard. Locally the numbers below receive a
-      // fixed code and nothing is sent, so no Twilio account is needed.
-      "enabled": true,
-      "enable_confirmations": false,
-      "template": "Your LoanScope code is {{ .Code }}",
-      "max_frequency": "30s",
-      "test_otp": {
-        "919999900001": "123456",
-        "919999900002": "123456",
-        "919999900003": "123456"
-      },
-      "twilio_verify": {
-        "enabled": true,
-        "account_sid": "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_ACCOUNT_SID)",
-        "message_service_sid": "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_SERVICE_SID)",
-        // DO NOT commit the Twilio auth token. It is read from the environment.
-        "auth_token": "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_AUTH_TOKEN)"
-      }
+      // Phone / SMS sign-in is not used: LoanScope signs people in with Google
+      // or a one-time code sent by email. No SMS provider is configured.
+      "enabled": false,
+      "enable_confirmations": false
     },
 
     // Configure logged in session timeouts.

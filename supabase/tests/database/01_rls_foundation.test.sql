@@ -36,12 +36,12 @@ select is(
 -- 2. Profile sync from auth.users
 -- ---------------------------------------------------------------------------
 select is(
-  (select phone_verified from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
-  true, 'confirmed auth phone marks profile phone_verified'
+  (select phone from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
+  null, 'a phone on the auth user is not copied into the profile (no SMS sign-in)'
 );
 select is(
-  (select phone_verified from public.profiles where id = '22222222-2222-2222-2222-222222222222'),
-  false, 'no phone means phone_verified is false'
+  (select email from public.profiles where id = '22222222-2222-2222-2222-222222222222'),
+  'ravi.rls@example.test', 'email is copied from Supabase Auth'
 );
 select is(
   (select full_name from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
@@ -79,8 +79,8 @@ select throws_ok(
   '42501', null, 'customer cannot change her role'
 );
 select throws_ok(
-  $$update public.profiles set phone_verified = true where id = '11111111-1111-1111-1111-111111111111'$$,
-  '42501', null, 'customer cannot mark her phone verified'
+  $$update public.profiles set phone = '98765' where id = '11111111-1111-1111-1111-111111111111'$$,
+  '23514', null, 'a mobile number must be in E.164 form'
 );
 select throws_ok(
   $$update public.profiles set pan_hash = repeat('a', 64) where id = '11111111-1111-1111-1111-111111111111'$$,

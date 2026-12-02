@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { RequiredConsents } from "@/components/reports/required-consents";
 import { UploadForm } from "@/components/reports/upload-form";
 import { Alert } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
-import { getMyProfile, requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 import { currentConsents, REQUIRED_FOR_UPLOAD } from "@/lib/profile/consents";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -31,7 +29,6 @@ type Props = { searchParams: Promise<{ deleted?: string }> };
 
 export default async function UploadPage({ searchParams }: Props) {
   const user = await requireUser("/credit-report/upload");
-  const profile = await getMyProfile();
   const supabase = await createSupabaseServerClient();
   const { data: consentRows } = await supabase.from("consents").select("type, granted, granted_at, revoked_at, created_at").eq("user_id", user.id);
   const consents = currentConsents(consentRows ?? []);
@@ -49,13 +46,7 @@ export default async function UploadPage({ searchParams }: Props) {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section aria-labelledby="upload-heading" className="rounded-xl border border-line bg-surface p-5 sm:p-7">
-          {!profile?.phone_verified ? (
-            <>
-              <h2 id="upload-heading" className="text-xl font-semibold">First, verify your mobile number</h2>
-              <p className="mt-2 text-muted-foreground">We need a verified mobile number before reading any credit report.</p>
-              <Link href="/profile#sign-in" className={`${buttonVariants()} mt-6`}>Verify mobile number</Link>
-            </>
-          ) : missingConsent ? (
+          {missingConsent ? (
             <>
               <h2 id="upload-heading" className="text-xl font-semibold">Your consent</h2>
               <p className="mt-2 mb-6 text-muted-foreground">Under the DPDP Act 2023 we need your permission before reading your report.</p>
