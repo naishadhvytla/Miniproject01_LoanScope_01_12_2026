@@ -1,0 +1,7 @@
+# Training-only extras (not in the Space image)
+-r requirements.txt
+optuna==5.1.0
+fairlearn==0.15.0
+imbalanced-learn==0.14.2
+matplotlib==3.11.2
+nbformat==5.11.1
