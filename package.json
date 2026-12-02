@@ -18,7 +18,8 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "seed:generate": "node supabase/catalogue/generate-seed.ts"
+    "seed:generate": "node supabase/catalogue/generate-seed.ts",
+    "db:types": "supabase gen types --lang typescript --schema public > apps/web/lib/supabase/database.types.ts"
   },
   "devDependencies": {
     "supabase": "3.5.0"

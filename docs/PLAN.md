@@ -56,20 +56,27 @@ Logo notes:
 
 ---
 
-## Milestone 1 — Foundation
-- [ ] pnpm monorepo, root scripts (`lint`, `typecheck`, `test`), `.editorconfig`, `.gitignore`, `.env.example` files (names only)
-- [ ] `apps/web`: Next.js 15 App Router, TS strict, Tailwind + CSS variables from §0.1, shadcn/ui init, Lucide, next/font
-- [ ] Brand assets: SVG logos, favicons/PWA icons copied from `brand/02_Web_Favicons` into `apps/web/public/brand`
-- [ ] Layout: header with mega-menu (left rail 4 categories with active accent bar, grouped sub-links per §6), mobile accordion drawer, footer with §22 disclaimers
-- [ ] Home page: hero + "Check eligibility" CTA, categories, calculators teaser, 4-step how-it-works, trust/security, FAQ
-- [ ] Category pages + product pages (SSG/ISR from DB, `generateStaticParams`)
-- [ ] `lib/format` (`formatINR`, Lakh/Crore) + tests
-- [ ] Supabase: migrations for every table in §16 (uuid pk, timestamps, `updated_at` trigger, RLS enabled everywhere), enums for statuses, helper functions `is_admin()`, `is_officer()`
-- [ ] RLS policies (customer own rows; officers read queues; admin writes products/KB/roles)
-- [ ] Storage buckets `credit-reports`, `documents`, `kb` (private), `brand` (public) + storage policies
-- [ ] `seed.sql`: 4 categories + **every** product from §6 with rules JSON (§6.1) and original short copy
-- [ ] RLS test harness (`supabase/tests`, pgTAP)
-- [ ] **AC:** every catalogue link renders a product page from the DB (Playwright link-crawl test)
+## Milestone 1 — Foundation ✅ (2026-12-02)
+- [x] pnpm monorepo, root scripts (`lint`, `typecheck`, `test`), `.editorconfig`, `.gitignore`, `.env.example` files (names only)
+- [x] `apps/web`: Next.js 15 App Router, TS strict, Tailwind + CSS variables from §0.1, shadcn/ui init, Lucide, next/font
+- [x] Brand assets: SVG logos, favicons/PWA icons copied from `brand/02_Web_Favicons` into `apps/web/public/brand`
+- [x] Layout: header with mega-menu (left rail 4 categories with active accent bar, grouped sub-links per §6), mobile accordion drawer, footer with §22 disclaimers
+- [x] Home page: hero + "Check eligibility" CTA, categories, calculators teaser, 4-step how-it-works, trust/security, FAQ
+- [x] Category pages + product pages (SSG/ISR from DB, `generateStaticParams`)
+- [x] `lib/format` (`formatINR`, Lakh/Crore) + tests
+- [x] Supabase: migrations for every table in §16 (uuid pk, timestamps, `updated_at` trigger, RLS enabled everywhere), enums for statuses, helper functions `is_admin()`, `is_officer()`
+- [x] RLS policies (customer own rows; officers read queues; admin writes products/KB/roles)
+- [x] Storage buckets `credit-reports`, `documents`, `kb` (private), `brand` (public) + storage policies
+- [x] `seed.sql`: 4 categories + **every** product from §6 with rules JSON (§6.1) and original short copy
+- [x] RLS test harness (`supabase/tests`, pgTAP)
+- [x] **AC:** every catalogue link renders a product page from the DB (Playwright link-crawl test)
+
+Notes:
+- Product pages are under `/loans/[category]/[product]` (78 static pages, ISR hourly).
+- 70 catalogue entries: 66 assessable products + 4 guide pages (interest-rate guides and the loan-app safety guide), each guide linked to a parent product.
+- Writes to reports, assessments, applications and payments are server-only (service role after explicit checks); customers get read policies. Gate triggers arrive with Milestones 6–7.
+- Default table privileges for `anon`/`authenticated` are revoked in the foundation migration, so access never depends on the project's auto-expose setting.
+- Lighthouse audit is scheduled for Milestone 11.
 
 ## Milestone 2 — Auth & Profile
 - [ ] `@supabase/ssr` clients (browser / server / middleware), protected route middleware → `/login?next=…`
