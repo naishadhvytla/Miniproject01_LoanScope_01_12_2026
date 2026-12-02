@@ -54,3 +54,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# ML service local artefacts
+ml-service/samples/output/
