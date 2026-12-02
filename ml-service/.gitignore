@@ -1,0 +1,3 @@
+
+# CatBoost writes training logs here
+catboost_info/
