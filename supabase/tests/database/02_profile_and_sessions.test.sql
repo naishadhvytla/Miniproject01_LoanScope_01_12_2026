@@ -5,8 +5,8 @@ select plan(12);
 
 insert into auth.users (id, email, phone, phone_confirmed_at)
 values
-  ('11111111-1111-1111-1111-111111111111', 'asha@example.test', null, null),
-  ('22222222-2222-2222-2222-222222222222', null, '919999900002', now());
+  ('11111111-1111-1111-1111-111111111111', 'asha.pgtap@example.test', null, null),
+  ('22222222-2222-2222-2222-222222222222', null, '919800000202', now());
 
 -- ---------------------------------------------------------------------------
 -- Completeness (must match apps/web/lib/profile/completeness.ts)
@@ -25,7 +25,7 @@ select is((select completeness::int from public.profiles where id = '11111111-11
   93, 'everything except a verified phone is 15/16 = 93%');
 
 -- Google user verifies a phone: Supabase Auth sets phone + phone_confirmed_at.
-update auth.users set phone = '919999900001', phone_confirmed_at = now()
+update auth.users set phone = '919800000201', phone_confirmed_at = now()
 where id = '11111111-1111-1111-1111-111111111111';
 
 select is((select phone_verified from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
@@ -39,9 +39,9 @@ select is((select completeness::int from public.profiles where id = '11111111-11
   100, 'students do not need employer fields');
 
 -- Phone user adds an email: email syncs into the profile.
-update auth.users set email = 'ravi@example.test' where id = '22222222-2222-2222-2222-222222222222';
+update auth.users set email = 'ravi.pgtap@example.test' where id = '22222222-2222-2222-2222-222222222222';
 select is((select email from public.profiles where id = '22222222-2222-2222-2222-222222222222'),
-  'ravi@example.test', 'email added in auth appears on the profile');
+  'ravi.pgtap@example.test', 'email added in auth appears on the profile');
 
 -- ---------------------------------------------------------------------------
 -- Sessions

@@ -78,17 +78,26 @@ Notes:
 - Default table privileges for `anon`/`authenticated` are revoked in the foundation migration, so access never depends on the project's auto-expose setting.
 - Lighthouse audit is scheduled for Milestone 11.
 
-## Milestone 2 — Auth & Profile
-- [ ] `@supabase/ssr` clients (browser / server / middleware), protected route middleware → `/login?next=…`
-- [ ] Login page: Google OAuth + phone OTP (E.164, +91 default, 30 s resend cooldown, 5/hour notice)
-- [ ] Account linking: Google users verify phone; phone users add email (Google link or email OTP)
-- [ ] `/profile`: Personal, Employment, Financials, Documents, Consents, Security sections; Zod + React Hook Form
-- [ ] PAN handling: mask `XXXXX1234X` + SHA-256 (server-side, with pepper) — never stored in plain text
-- [ ] Completeness meter (server-computed, stored in `profiles.completeness`)
-- [ ] Consents (DPDP): grant/revoke with versions; revoking report-storage consent deletes stored reports
-- [ ] Active sessions list, logout everywhere, delete account (hard delete PII, anonymise audit rows)
-- [ ] **AC:** user signs in both ways, links phone, completes profile
-- [!] Owner: Google Cloud OAuth client, Twilio Verify service, Supabase provider settings
+## Milestone 2 — Auth & Profile ✅ (2026-12-02)
+- [x] `@supabase/ssr` clients (browser / server / middleware), protected route middleware → `/login?next=…`
+- [x] Login page: Google OAuth + phone OTP (E.164, +91 default, 30 s resend cooldown, 5/hour notice)
+- [x] Account linking: Google users verify phone; phone users add email (Google link or email OTP)
+- [x] `/profile`: Personal, Employment, Financials, Documents, Consents, Security sections; Zod + React Hook Form
+- [x] PAN handling: mask `XXXXX1234F` + HMAC-SHA256 with a server pepper — never stored in plain text; duplicate PAN on another account rejected
+- [x] Completeness meter (server-computed, stored in `profiles.completeness`)
+- [x] Consents (DPDP): grant/revoke with versions; revoking report-storage consent deletes stored reports
+- [x] Active sessions list, logout everywhere, delete account (hard delete PII, anonymise audit rows)
+- [x] **AC:** user signs in both ways, links phone, completes profile
+- [!] Owner: Google Cloud OAuth client, Twilio Verify service, Supabase provider settings (steps in README → Sign-in)
+
+Notes:
+- Login: Google + phone code; local dev uses fixed test codes (README → Sign-in). The login page hides nothing: if Google is not enabled on the server it says so.
+- Phone users add email by a confirmation link (works with Supabase's default email template, which free projects cannot customise) or by linking Google.
+- `phone_verified` and `email` are synced from Supabase Auth by a database trigger, so they cannot be faked from the client.
+- Sessions: `list_my_sessions()` / `revoke_my_session()` read `auth.sessions` for the caller only. A revoked device keeps access until its access token expires (≤ 1 hour).
+- Account deletion removes files, cascades all personal rows, and keeps anonymised audit rows (actor and entity ids cleared).
+- Optional income-proof upload (Documents) moves to Milestone 4 with the report upload flow.
+- Tests: 208 unit, 2 pgTAP files, 15 Playwright (catalogue + account flows).
 
 ## Milestone 3 — Calculators
 - [ ] `lib/finance/`: EMI, amortisation (yearly/monthly), safe loan (FOIR), flat↔reducing effective rate, fixed vs floating shock, simple vs compound, APR with fees (IRR), prepayment (reduce EMI / reduce tenure), balance transfer, home affordability (LTV), comparison, tax benefit (24(b), 80C, 80E)

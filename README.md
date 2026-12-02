@@ -65,6 +65,51 @@ pnpm dev
 
 Open http://localhost:3000.
 
+## Sign-in (Supabase Auth)
+
+LoanScope signs people in with **Google** or a **one-time code on their mobile number** (Twilio Verify). Google users verify a mobile number before uploading a report; phone users add an email (link Google or confirm an email link) before applying.
+
+### Locally
+
+Nothing to set up for phone sign-in: `supabase/config.jsonc` gives these numbers a fixed code and sends no SMS.
+
+| Number (type without +91) | Code |
+|---|---|
+| 99999 00001 | 123456 |
+| 99999 00002 | 123456 |
+| 99999 00003 | 123456 |
+
+Confirmation emails (for adding an email address) are caught by the local mail viewer at http://127.0.0.1:54324.
+
+Google is off locally until you add your own OAuth client: put `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in a `supabase/.env` file (never committed), set `"enabled": true` under `auth.external.google` in `supabase/config.jsonc`, and restart with `pnpm db:stop && pnpm db:start`.
+
+### In your Supabase cloud project (dashboard)
+
+1. **Authentication → URL Configuration**
+   - Site URL: your site, e.g. `https://loanscope.netlify.app`
+   - Redirect URLs: `https://loanscope.netlify.app/auth/callback` and `http://localhost:3000/auth/callback`
+2. **Authentication → Sign In / Providers**
+   - **Google:** enable, paste the Client ID and Client Secret from Google Cloud (below).
+   - **Phone:** enable, SMS provider **Twilio Verify**, paste Account SID, Auth Token and Verify Service SID.
+   - **Allow manual linking:** on (lets phone users link their Google account).
+3. **Authentication → Rate Limits:** keep the defaults; the app shows a 30-second resend cooldown and a 5-codes-per-hour budget.
+
+### Google OAuth client (Google Cloud console)
+
+1. Go to https://console.cloud.google.com, create a project called "LoanScope".
+2. **Google Auth Platform → Branding:** app name LoanScope, your support email. **Audience:** External; add yourself as a test user while testing.
+3. **Clients → Create client → Web application.**
+   - Authorised JavaScript origins: `http://localhost:3000` and your Netlify URL.
+   - Authorised redirect URIs: `https://<project-ref>.supabase.co/auth/v1/callback` (and `http://127.0.0.1:54321/auth/v1/callback` for local).
+4. Copy the Client ID and Client Secret into Supabase (step 2 above). Do not commit them.
+
+### Twilio Verify
+
+1. Sign up at https://www.twilio.com. Trial accounts can only text numbers you have verified in Twilio, so verify your own mobile first.
+2. **Verify → Services → Create new:** name "LoanScope", channel SMS. Copy the **Service SID** (starts with `VA`).
+3. From the console home copy the **Account SID** and **Auth Token**.
+4. Paste all three into Supabase → Sign In / Providers → Phone (Twilio Verify).
+
 ## Tests
 
 ```bash
