@@ -22,7 +22,11 @@ class Settings(BaseSettings):
     # LLM provider (PRD §19: swappable). Empty key = rule-based parsers only.
     llm_provider: str = "anthropic"
     llm_api_key: str = ""
+    # Only Claude Haiku models are allowed (cost control); others are refused.
     llm_model: str = "claude-haiku-5-5"
+    # Optional Anthropic-compatible gateway (for example https://api.scalemax.pro).
+    # Empty = Anthropic's own API.
+    llm_base_url: str = ""
     llm_timeout_seconds: float = 60.0
 
     # Report rules (PRD §5.2)
