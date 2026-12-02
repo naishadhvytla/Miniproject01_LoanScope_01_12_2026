@@ -11,6 +11,7 @@ Outcomes:
   defaulted    — did the borrower go 90+ days past due within 12 months?
   rate         — interest rate charged (risk-based pricing inside the band)
   safe_amount  — the largest loan that keeps EMIs comfortably affordable
+  safe_emi_ratio — the share of monthly income the new EMI can safely take
 
 Protected attributes `gender` and `age` are generated for the fairness audit
 only. They have NO direct effect on any outcome, so a fair model should show
@@ -79,13 +80,17 @@ def generate(n: int = 40_000, seed: int = 42) -> pd.DataFrame:
     active_accounts = np.where(has_score, rng.poisson(np.clip(2.2 + 0.4 * z, 0.3, None)), 0)
     has_card = has_score & (rng.random(n) < 0.6)
     credit_utilisation = np.where(has_card, np.clip(rng.beta(2, 4, n) + 0.18 * np.clip(-z, 0, None), 0, 1.2), np.nan)
-    existing_emi = np.round(income * np.where(active_accounts > 0, rng.beta(2, 7, n) + 0.05 * np.clip(-z, 0, None), 0), -1)
+    existing_emi = np.round(
+        income * np.where(active_accounts > 0, rng.beta(2, 7, n) + 0.05 * np.clip(-z, 0, None), 0), -1
+    )
     total_outstanding = np.round(existing_emi * rng.uniform(15, 45, n), -2)
     late_rate = np.exp(-1.8 - 1.3 * z)
     dpd_30_12 = np.where(has_score, rng.poisson(late_rate), 0)
     dpd_30_24 = dpd_30_12 + np.where(has_score, rng.poisson(late_rate * 0.8), 0)
     dpd_90_24 = np.where(dpd_30_24 > 0, rng.binomial(dpd_30_24, np.clip(0.25 - 0.1 * z, 0.02, 0.6)), 0)
-    max_dpd = np.where(dpd_90_24 > 0, 90 + rng.integers(0, 3, n) * 30, np.where(dpd_30_24 > 0, 30 + rng.integers(0, 2, n) * 30, 0))
+    max_dpd = np.where(
+        dpd_90_24 > 0, 90 + rng.integers(0, 3, n) * 30, np.where(dpd_30_24 > 0, 30 + rng.integers(0, 2, n) * 30, 0)
+    )
     written_off = (rng.random(n) < sigmoid(-5.5 - 1.6 * z)).astype(int)
     settled = (rng.random(n) < sigmoid(-4.5 - 1.2 * z)).astype(int)
     enq6 = rng.poisson(np.clip(0.9 - 0.35 * z, 0.1, None))
@@ -191,6 +196,8 @@ def generate(n: int = 40_000, seed: int = 42) -> pd.DataFrame:
             "defaulted": defaulted,
             "rate": rate,
             "safe_amount": safe_amount,
+            # What the safe-amount model learns: the share of income this new EMI can safely take.
+            "safe_emi_ratio": np.round(affordable_emi / np.maximum(total_income, 1000), 4),
             # audit-only attributes (never model inputs)
             "gender": gender,
             "age": age,

@@ -60,3 +60,30 @@ def test_disallowed_hosts_are_refused(client):
 
 def test_unknown_fields_are_rejected(client):
     assert client.post("/extract-report", json=body(admin=True), headers=AUTH).status_code == 422
+
+
+def test_predict_requires_secret_and_validates(client):
+    payload = {
+        "applicant": {"monthly_income": 80000, "employment_type": "salaried"},
+        "report_features": {"credit_score": 780},
+        "products": [
+            {
+                "slug": "personal-loan",
+                "family": "personal",
+                "min_amount": 50000,
+                "max_amount": 4000000,
+                "min_tenure_months": 12,
+                "max_tenure_months": 60,
+                "base_rate_min": 10.5,
+                "base_rate_max": 24,
+                "max_foir": 0.5,
+            }
+        ],
+    }
+    assert client.post("/predict", json=payload).status_code == 401
+    assert client.post("/predict", json={**payload, "products": []}, headers=AUTH).status_code == 422
+    from app.models.registry import models_available
+
+    if models_available():
+        r = client.post("/predict", json=payload, headers=AUTH)
+        assert r.status_code == 200 and r.json()["predictions"][0]["slug"] == "personal-loan"

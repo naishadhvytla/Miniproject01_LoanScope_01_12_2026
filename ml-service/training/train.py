@@ -50,8 +50,16 @@ MODELS_DIR = ROOT / "models"
 SEED = 42
 APPROVAL_THRESHOLD = 0.60  # PRD §7 step 3
 ANOMALY_FEATURES = [
-    "credit_score", "credit_utilisation", "active_accounts", "dpd_30_plus_12m", "dpd_30_plus_24m",
-    "dpd_90_plus_24m", "written_off_count", "settled_count", "enquiries_6m", "credit_age_months",
+    "credit_score",
+    "credit_utilisation",
+    "active_accounts",
+    "dpd_30_plus_12m",
+    "dpd_30_plus_24m",
+    "dpd_90_plus_24m",
+    "written_off_count",
+    "settled_count",
+    "enquiries_6m",
+    "credit_age_months",
 ]
 
 
@@ -79,20 +87,61 @@ def build(estimator, scale: bool = False) -> Pipeline:
 def classifier_candidates(pos_weight: float) -> dict:
     return {
         "logistic_regression": lambda: build(LogisticRegression(max_iter=2000, class_weight="balanced"), scale=True),
-        "random_forest": lambda: build(RandomForestClassifier(n_estimators=200, min_samples_leaf=5, class_weight="balanced", n_jobs=-1, random_state=SEED)),
-        "xgboost": lambda: build(XGBClassifier(n_estimators=300, learning_rate=0.05, max_depth=5, scale_pos_weight=pos_weight, n_jobs=-1, random_state=SEED, verbosity=0)),
-        "lightgbm": lambda: build(LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=31, scale_pos_weight=pos_weight, random_state=SEED, verbose=-1)),
-        "catboost": lambda: build(CatBoostClassifier(iterations=300, learning_rate=0.08, depth=6, scale_pos_weight=pos_weight, random_seed=SEED, verbose=0, thread_count=-1)),
+        "random_forest": lambda: build(
+            RandomForestClassifier(
+                n_estimators=200, min_samples_leaf=5, class_weight="balanced", n_jobs=-1, random_state=SEED
+            )
+        ),
+        "xgboost": lambda: build(
+            XGBClassifier(
+                n_estimators=300,
+                learning_rate=0.05,
+                max_depth=5,
+                scale_pos_weight=pos_weight,
+                n_jobs=-1,
+                random_state=SEED,
+                verbosity=0,
+            )
+        ),
+        "lightgbm": lambda: build(
+            LGBMClassifier(
+                n_estimators=300,
+                learning_rate=0.05,
+                num_leaves=31,
+                scale_pos_weight=pos_weight,
+                random_state=SEED,
+                verbose=-1,
+            )
+        ),
+        "catboost": lambda: build(
+            CatBoostClassifier(
+                iterations=300,
+                learning_rate=0.08,
+                depth=6,
+                scale_pos_weight=pos_weight,
+                random_seed=SEED,
+                verbose=0,
+                thread_count=-1,
+            )
+        ),
     }
 
 
 def regressor_candidates() -> dict:
     return {
         "ridge": lambda: build(Ridge(alpha=1.0), scale=True),
-        "random_forest": lambda: build(RandomForestRegressor(n_estimators=150, min_samples_leaf=5, n_jobs=-1, random_state=SEED)),
-        "xgboost": lambda: build(XGBRegressor(n_estimators=300, learning_rate=0.05, max_depth=6, n_jobs=-1, random_state=SEED, verbosity=0)),
-        "lightgbm": lambda: build(LGBMRegressor(n_estimators=300, learning_rate=0.05, num_leaves=31, random_state=SEED, verbose=-1)),
-        "catboost": lambda: build(CatBoostRegressor(iterations=300, learning_rate=0.08, depth=6, random_seed=SEED, verbose=0, thread_count=-1)),
+        "random_forest": lambda: build(
+            RandomForestRegressor(n_estimators=150, min_samples_leaf=5, n_jobs=-1, random_state=SEED)
+        ),
+        "xgboost": lambda: build(
+            XGBRegressor(n_estimators=300, learning_rate=0.05, max_depth=6, n_jobs=-1, random_state=SEED, verbosity=0)
+        ),
+        "lightgbm": lambda: build(
+            LGBMRegressor(n_estimators=300, learning_rate=0.05, num_leaves=31, random_state=SEED, verbose=-1)
+        ),
+        "catboost": lambda: build(
+            CatBoostRegressor(iterations=300, learning_rate=0.08, depth=6, random_seed=SEED, verbose=0, thread_count=-1)
+        ),
     }
 
 
@@ -102,7 +151,9 @@ def tuned(name: str, params: dict, kind: str, pos_weight: float = 1.0) -> Pipeli
         if name == "lightgbm":
             return build(LGBMClassifier(**params, scale_pos_weight=pos_weight, random_state=SEED, verbose=-1))
         if name == "xgboost":
-            return build(XGBClassifier(**params, scale_pos_weight=pos_weight, n_jobs=-1, random_state=SEED, verbosity=0))
+            return build(
+                XGBClassifier(**params, scale_pos_weight=pos_weight, n_jobs=-1, random_state=SEED, verbosity=0)
+            )
         if name == "catboost":
             return build(CatBoostClassifier(**params, scale_pos_weight=pos_weight, random_seed=SEED, verbose=0))
         if name == "random_forest":
@@ -162,14 +213,22 @@ def search_space(trial: optuna.Trial, name: str) -> dict:
 # Training steps
 # ---------------------------------------------------------------------------
 def select_and_tune(X, y, kind: str, trials: int, pos_weight: float = 1.0, log=print) -> tuple[str, dict, dict]:
-    cv = StratifiedKFold(3, shuffle=True, random_state=SEED) if kind == "classifier" else KFold(3, shuffle=True, random_state=SEED)
+    cv = (
+        StratifiedKFold(3, shuffle=True, random_state=SEED)
+        if kind == "classifier"
+        else KFold(3, shuffle=True, random_state=SEED)
+    )
     scoring = "roc_auc" if kind == "classifier" else "r2"
     candidates = classifier_candidates(pos_weight) if kind == "classifier" else regressor_candidates()
     comparison = {}
     for name, make in candidates.items():
         t0 = time.time()
         scores = cross_val_score(make(), X, y, cv=cv, scoring=scoring, n_jobs=1)
-        comparison[name] = {"cv_" + scoring: round(float(scores.mean()), 4), "cv_std": round(float(scores.std()), 4), "seconds": round(time.time() - t0, 1)}
+        comparison[name] = {
+            "cv_" + scoring: round(float(scores.mean()), 4),
+            "cv_std": round(float(scores.std()), 4),
+            "seconds": round(time.time() - t0, 1),
+        }
         log(f"    {name:20s} {scoring}={scores.mean():.4f} ±{scores.std():.4f}")
     winner = max(comparison, key=lambda k: comparison[k]["cv_" + scoring])
 
@@ -183,12 +242,23 @@ def select_and_tune(X, y, kind: str, trials: int, pos_weight: float = 1.0, log=p
     best = dict(study.best_params)
     if winner == "lightgbm":
         best["subsample_freq"] = 1
-    return winner, best, {"comparison": comparison, "winner": winner, "tuned_cv": round(float(study.best_value), 4), "best_params": best}
+    return (
+        winner,
+        best,
+        {
+            "comparison": comparison,
+            "winner": winner,
+            "tuned_cv": round(float(study.best_value), 4),
+            "best_params": best,
+        },
+    )
 
 
 def train_classifier(df: pd.DataFrame, target: str, trials: int, log) -> tuple[dict, dict, pd.DataFrame]:
     X, y = df[RAW_COLUMNS], df[target].to_numpy()
-    X_train, X_test, y_train, y_test, idx_train, idx_test = train_test_split(X, y, df.index, test_size=0.2, stratify=y, random_state=SEED)
+    X_train, X_test, y_train, y_test, idx_train, idx_test = train_test_split(
+        X, y, df.index, test_size=0.2, stratify=y, random_state=SEED
+    )
     X_fit, X_cal, y_fit, y_cal = train_test_split(X_train, y_train, test_size=0.2, stratify=y_train, random_state=SEED)
     pos_weight = float((y_fit == 0).sum() / max((y_fit == 1).sum(), 1))
     winner, params, selection = select_and_tune(X_fit, y_fit, "classifier", trials, pos_weight, log)
@@ -221,18 +291,44 @@ def train_regressor(df: pd.DataFrame, target: str, transform: str, trials: int, 
         metrics = {"test": regression_metrics(np.expm1(y_test), np.expm1(pred)), "test_log_space": metrics_model_space}
     else:
         metrics = {"test": regression_metrics(y_test, pred)}
-    metrics |= {"selection": selection, "rows": {"train": len(X_train), "test": len(X_test)}, "target_transform": transform}
+    metrics |= {
+        "selection": selection,
+        "rows": {"train": len(X_train), "test": len(X_test)},
+        "target_transform": transform,
+    }
     return {"model": model, "family": winner}, metrics
+
+
+def safe_amount_check(model: Pipeline, frame: pd.DataFrame) -> dict:
+    """Turn predicted EMI shares back into rupee amounts (as /predict does) and compare."""
+    from app.models.schema import emi as emi_fn
+
+    _, test = train_test_split(frame, test_size=0.2, random_state=SEED)
+    ratio = np.clip(model.predict(test[RAW_COLUMNS]), 0, None)
+    income = test["monthly_income"] + test["other_income"].fillna(0)
+    per_rupee = emi_fn(np.ones(len(test)), test["rate"].to_numpy(), test["tenure_months"].to_numpy())
+    predicted = ratio * income / per_rupee
+    return regression_metrics(test["safe_amount"], predicted) | {
+        "median_abs_pct_error": round(
+            float(np.median(np.abs(predicted - test["safe_amount"]) / test["safe_amount"].clip(lower=1000))), 4
+        )
+    }
 
 
 def train_anomaly(df: pd.DataFrame) -> tuple[dict, dict]:
     X = df[ANOMALY_FEATURES].copy()
-    model = Pipeline([("impute", SimpleImputer(strategy="median", add_indicator=True)),
-                      ("forest", IsolationForest(n_estimators=200, contamination="auto", random_state=SEED))]).fit(X)
+    model = Pipeline(
+        [
+            ("impute", SimpleImputer(strategy="median", add_indicator=True)),
+            ("forest", IsolationForest(n_estimators=200, contamination="auto", random_state=SEED)),
+        ]
+    ).fit(X)
     scores = -model.score_samples(X)  # higher = more unusual
     threshold = float(np.quantile(scores, 0.995))
     return {"model": model, "features": ANOMALY_FEATURES, "threshold": threshold}, {
-        "threshold_q995": round(threshold, 4), "score_mean": round(float(scores.mean()), 4)}
+        "threshold_q995": round(threshold, 4),
+        "score_mean": round(float(scores.mean()), 4),
+    }
 
 
 def main() -> None:
@@ -250,16 +346,22 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     print(f"Training LoanScope models {version} on {len(df):,} rows ({source})")
 
+    sources = {}
     print("  approval model")
-    approval, approval_metrics, approval_test = train_classifier(df, "approved", args.trials, print)
+    frame, sources["approval"] = datasets.frame_for(df, "approved")
+    approval, approval_metrics, approval_test = train_classifier(frame, "approved", args.trials, print)
     print("  default-risk (PD) model")
-    pd_model, pd_metrics, pd_test = train_classifier(df, "defaulted", args.trials, print)
+    frame, sources["default_risk"] = datasets.frame_for(df, "defaulted")
+    pd_model, pd_metrics, pd_test = train_classifier(frame, "defaulted", args.trials, print)
     print("  safe-amount model")
-    amount, amount_metrics = train_regressor(df, "safe_amount", "log1p", max(5, args.trials // 2), print)
+    frame, sources["safe_amount"] = datasets.frame_for(df, "safe_emi_ratio")
+    amount, amount_metrics = train_regressor(frame, "safe_emi_ratio", "none", max(5, args.trials // 2), print)
+    amount_metrics["amount_space"] = safe_amount_check(amount["model"], frame)
     print("  rate model")
-    rate, rate_metrics = train_regressor(df, "rate", "none", max(5, args.trials // 2), print)
+    frame, sources["rate"] = datasets.frame_for(df, "rate")
+    rate, rate_metrics = train_regressor(frame, "rate", "none", max(5, args.trials // 2), print)
     print("  anomaly model")
-    anomaly, anomaly_metrics = train_anomaly(df)
+    anomaly, anomaly_metrics = train_anomaly(df[df["_synthetic"]])
     print("  fairness audit")
     fairness = fairness_audit(approval_test, pd_test, approval_threshold=APPROVAL_THRESHOLD)
 
@@ -269,7 +371,10 @@ def main() -> None:
     joblib.dump(rate, out / "rate.joblib", compress=3)
     joblib.dump(anomaly, out / "anomaly.joblib", compress=3)
     # A small, protected-attribute-free sample for DiCE's feature ranges.
-    df[RAW_COLUMNS + ["approved"]].sample(2000, random_state=SEED).to_csv(out / "dice_sample.csv.gz", index=False)
+    approval_frame, _ = datasets.frame_for(df, "approved")
+    approval_frame[RAW_COLUMNS + ["approved"]].sample(2000, random_state=SEED).to_csv(
+        out / "dice_sample.csv.gz", index=False
+    )
 
     metrics = {
         "version": version,
@@ -286,12 +391,18 @@ def main() -> None:
         "version": version,
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "data_source": source,
+        "task_data_sources": sources,
         "rows": len(df),
         "features": {"raw": RAW_COLUMNS, "derived": DERIVED, "actionable": ACTIONABLE},
         "excluded_protected_attributes": ["gender", "age", "religion", "caste"],
         "approval_threshold": APPROVAL_THRESHOLD,
         "risk_bands": {"low_below": 0.05, "high_from": 0.15},
-        "families": {"approval": approval["family"], "default_risk": pd_model["family"], "safe_amount": amount["family"], "rate": rate["family"]},
+        "families": {
+            "approval": approval["family"],
+            "default_risk": pd_model["family"],
+            "safe_amount": amount["family"],
+            "rate": rate["family"],
+        },
         "python": platform.python_version(),
         "training_seconds": round(time.time() - started, 1),
     }

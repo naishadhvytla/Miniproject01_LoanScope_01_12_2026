@@ -14,6 +14,8 @@ COPY --chown=app:app requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=app:app app ./app
+# Trained models ship inside the image (PRD §19); models/CURRENT names the version.
+COPY --chown=app:app models ./models
 
 USER app
 ENV PYTHONUNBUFFERED=1 PORT=7860

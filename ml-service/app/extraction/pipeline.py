@@ -6,6 +6,7 @@ from app.config import Settings
 from app.features import derive_features
 from app.insights import build_insights
 from app.llm.provider import LlmProvider
+from app.models.predict import anomaly_score
 from app.schemas import ExtractionResult, Flag, ProfileSnapshot
 from app.tamper import tamper_flags
 from app.verification import verify
@@ -88,6 +89,18 @@ def run_pipeline(
         name_threshold=settings.name_match_threshold,
     )
     file_flags = tamper_flags(data, text, report, parsed.stated_totals if parsed else {})
+    # Isolation Forest: is this combination of report features unusual? An
+    # unusual profile is not proof of tampering, so it is shown to officers
+    # as information rather than forcing a review on its own.
+    anomaly = anomaly_score(features)
+    if anomaly is not None and anomaly[0] > anomaly[1]:
+        file_flags.append(
+            Flag(
+                code="unusual_profile",
+                severity="info",
+                message="This combination of report details is unusual compared with typical reports.",
+            )
+        )
     flags = [*verify_flags, *file_flags, *merge_flags]
     confidence = overall_confidence(field_conf)
 
@@ -122,7 +135,7 @@ def run_pipeline(
         credit_score=report.credit_score,
         score_note=report.score_note,
         confidence=confidence,
-        anomaly_score=None,  # Isolation Forest score is added with the ML models (Milestone 5)
+        anomaly_score=anomaly[0] if anomaly else None,
         flags=flags,
         extracted=report,
         derived_features={

@@ -25,18 +25,42 @@ USD_TO_INR = 83.0
 # by matching medians (US ~ $65k/yr vs our salaried median ~ ₹45k/month).
 LC_INCOME_SCALE = (45_000 * 12) / (65_000 * USD_TO_INR)
 
-TASK_TARGET = {"approval": "approved", "default_risk": "defaulted", "safe_amount": "safe_amount", "rate": "rate", "anomaly": None}
+TASK_TARGET = {
+    "approval": "approved",
+    "default_risk": "defaulted",
+    "safe_amount": "safe_amount",
+    "rate": "rate",
+    "anomaly": None,
+}
 
 
 def _neutral(df: pd.DataFrame) -> pd.DataFrame:
     """Fill schema columns a dataset does not have with neutral defaults."""
     defaults = {
-        "other_income": 0.0, "monthly_expenses": np.nan, "existing_emi": 0.0, "dependants": 1.0, "years_in_job": 3.0,
-        "credit_score": np.nan, "credit_utilisation": np.nan, "active_accounts": 1.0, "total_outstanding": 0.0,
-        "dpd_30_plus_12m": 0.0, "dpd_30_plus_24m": 0.0, "max_dpd_24m": 0.0, "dpd_90_plus_24m": 0.0,
-        "written_off_count": 0.0, "settled_count": 0.0, "enquiries_6m": 0.0, "enquiries_12m": 0.0,
-        "credit_age_months": 36.0, "secured_share": 0.0, "recent_delinquency": 0.0, "secured": 0.0,
-        "employment_type": "salaried", "residence_type": "rented", "product_family": "personal",
+        "other_income": 0.0,
+        "monthly_expenses": np.nan,
+        "existing_emi": 0.0,
+        "dependants": 1.0,
+        "years_in_job": 3.0,
+        "credit_score": np.nan,
+        "credit_utilisation": np.nan,
+        "active_accounts": 1.0,
+        "total_outstanding": 0.0,
+        "dpd_30_plus_12m": 0.0,
+        "dpd_30_plus_24m": 0.0,
+        "max_dpd_24m": 0.0,
+        "dpd_90_plus_24m": 0.0,
+        "written_off_count": 0.0,
+        "settled_count": 0.0,
+        "enquiries_6m": 0.0,
+        "enquiries_12m": 0.0,
+        "credit_age_months": 36.0,
+        "secured_share": 0.0,
+        "recent_delinquency": 0.0,
+        "secured": 0.0,
+        "employment_type": "salaried",
+        "residence_type": "rented",
+        "product_family": "personal",
     }
     for col, value in defaults.items():
         if col not in df:
@@ -64,7 +88,9 @@ def map_lendingclub(accepted: pd.DataFrame, rejected: pd.DataFrame | None = None
     a["existing_emi"] = accepted["dti"].astype(float) / 100 * a["monthly_income"]
     a["written_off_count"] = accepted.get("pub_rec", 0).astype(float)
     a["years_in_job"] = accepted["emp_length"].astype(str).str.extract(r"(\d+)")[0].astype(float).fillna(0)
-    a["residence_type"] = accepted["home_ownership"].map({"OWN": "owned", "MORTGAGE": "owned", "RENT": "rented"}).fillna("family")
+    a["residence_type"] = (
+        accepted["home_ownership"].map({"OWN": "owned", "MORTGAGE": "owned", "RENT": "rented"}).fillna("family")
+    )
     a["rate"] = accepted["int_rate"].astype(str).str.rstrip("%").astype(float)
     a["defaulted"] = accepted["loan_status"].isin(["Charged Off", "Default", "Late (31-120 days)"]).astype(float)
     a["approved"] = 1.0
@@ -95,11 +121,25 @@ def map_homecredit(app: pd.DataFrame) -> pd.DataFrame:
     h["tenure_months"] = (h["requested_amount"] / annuity.replace(0, np.nan)).clip(6, 360).fillna(60).round()
     h["dependants"] = app["CNT_CHILDREN"].astype(float)
     h["years_in_job"] = (-app["DAYS_EMPLOYED"].clip(upper=0) / 365).round(1)
-    h["employment_type"] = app["NAME_INCOME_TYPE"].map(
-        {"Working": "salaried", "Commercial associate": "self_employed_business", "Pensioner": "retired",
-         "State servant": "salaried", "Student": "student", "Businessman": "self_employed_business"}).fillna("salaried")
-    h["residence_type"] = app["NAME_HOUSING_TYPE"].map(
-        {"House / apartment": "owned", "Rented apartment": "rented", "With parents": "family"}).fillna("rented")
+    h["employment_type"] = (
+        app["NAME_INCOME_TYPE"]
+        .map(
+            {
+                "Working": "salaried",
+                "Commercial associate": "self_employed_business",
+                "Pensioner": "retired",
+                "State servant": "salaried",
+                "Student": "student",
+                "Businessman": "self_employed_business",
+            }
+        )
+        .fillna("salaried")
+    )
+    h["residence_type"] = (
+        app["NAME_HOUSING_TYPE"]
+        .map({"House / apartment": "owned", "Rented apartment": "rented", "With parents": "family"})
+        .fillna("rented")
+    )
     # External bureau scores (0–1) mapped onto 300–900 for the score column.
     ext = app[["EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3"]].mean(axis=1)
     h["credit_score"] = 300 + ext * 600
@@ -119,10 +159,14 @@ def map_kaggle(loans: pd.DataFrame) -> pd.DataFrame:
     k["other_income"] = loans["CoapplicantIncome"].astype(float)
     k["requested_amount"] = loans["LoanAmount"].astype(float) * 1000  # dataset is in thousands
     k["tenure_months"] = loans["Loan_Amount_Term"].astype(float).fillna(360)
-    k["dependants"] = loans["Dependents"].astype(str).str.replace("+", "", regex=False).replace("nan", "0").astype(float)
+    k["dependants"] = (
+        loans["Dependents"].astype(str).str.replace("+", "", regex=False).replace("nan", "0").astype(float)
+    )
     k["employment_type"] = np.where(loans["Self_Employed"] == "Yes", "self_employed_business", "salaried")
     # Credit_History is 1 = meets guidelines, 0 = does not: a coarse stand-in for the score.
-    k["credit_score"] = np.where(loans["Credit_History"] == 1, 740.0, np.where(loans["Credit_History"] == 0, 560.0, np.nan))
+    k["credit_score"] = np.where(
+        loans["Credit_History"] == 1, 740.0, np.where(loans["Credit_History"] == 0, 560.0, np.nan)
+    )
     k["product_family"] = "home"
     k["secured"] = 1.0
     k["approved"] = (loans["Loan_Status"] == "Y").astype(float)
@@ -147,8 +191,9 @@ def _read_real(name: str) -> pd.DataFrame | None:
 
 
 def load(name: str, rows: int, seed: int) -> tuple[pd.DataFrame, str]:
-    """Return (frame, source). Real data when available, else synthetic."""
-    synthetic = generate(rows, seed)
+    """Return (frame, source). Synthetic rows carry `_synthetic=True`; when a real
+    dataset is available its rows are added with `_synthetic=False`."""
+    synthetic = generate(rows, seed).assign(_synthetic=True)
     if name == "synthetic":
         return synthetic, "synthetic"
     real = _read_real(name)
@@ -156,20 +201,21 @@ def load(name: str, rows: int, seed: int) -> tuple[pd.DataFrame, str]:
         print(f"  {name} not found in {RAW}; using synthetic data (see DATA.md)")
         return synthetic, "synthetic"
     real = real.sample(min(rows, len(real)), random_state=seed).reset_index(drop=True)
-    # Tasks without a label in the real data keep synthetic labels in their own frame.
-    for target in ("approved", "defaulted", "rate", "safe_amount"):
-        if target not in real or real[target].notna().sum() < 1000:
+    for target in ("approved", "defaulted", "rate", "safe_amount", "safe_emi_ratio"):
+        if target not in real:
             real[target] = np.nan
-    return pd.concat([real[RAW_COLUMNS + [c for c in ("approved", "defaulted", "rate", "safe_amount", "gender", "age") if c in real]],
-                      synthetic.assign(_synthetic=True)], ignore_index=True), name
+    keep = (
+        RAW_COLUMNS
+        + ["approved", "defaulted", "rate", "safe_amount", "safe_emi_ratio"]
+        + [c for c in ("gender", "age") if c in real]
+    )
+    return pd.concat([real[keep].assign(_synthetic=False), synthetic], ignore_index=True), name
 
 
-def frame_for(df: pd.DataFrame, target: str) -> tuple[pd.DataFrame, str]:
-    """Rows usable for one target: real rows if labelled, otherwise the synthetic part."""
-    is_synth = df.get("_synthetic", pd.Series(False, index=df.index)).fillna(False).astype(bool)
-    real_rows = df[~is_synth & df[target].notna()] if target in df else df.iloc[0:0]
-    if len(real_rows) >= 1000:
-        return real_rows.reset_index(drop=True), "real"
-    return df[is_synth | ~df.columns.isin(["_synthetic"]).all()].pipe(
-        lambda d: d[d.get("_synthetic", True) == True] if "_synthetic" in d else d  # noqa: E712
-    ).reset_index(drop=True), "synthetic"
+def frame_for(df: pd.DataFrame, target: str, minimum: int = 1000) -> tuple[pd.DataFrame, str]:
+    """Rows to train one task on: the real rows that carry this label when there
+    are enough of them, otherwise the synthetic rows."""
+    real = df[~df["_synthetic"] & df[target].notna()]
+    if len(real) >= minimum:
+        return real.reset_index(drop=True), "real"
+    return df[df["_synthetic"]].reset_index(drop=True), "synthetic"
