@@ -61,7 +61,7 @@ export function CompareCalculator({ initial }: { initial: Record<string, string>
         ))}
       </div>
       <Panel title="Comparison">
-        <div className="overflow-x-auto" aria-live="polite">
+        <div className="relative overflow-x-auto" aria-live="polite">
           <table className="w-full min-w-[36rem] text-sm tabular-nums">
             <caption className="sr-only">Loan offers compared</caption>
             <thead>

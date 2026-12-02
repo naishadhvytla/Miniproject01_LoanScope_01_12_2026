@@ -14,7 +14,7 @@ export async function SiteFooter() {
   const catalogue = await getCatalogue();
 
   return (
-    <footer className="mt-24 border-t border-line bg-rail">
+    <footer className="mt-24 border-t border-line bg-rail print:hidden">
       <Container className="grid gap-10 py-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="max-w-sm">
           <Logo />

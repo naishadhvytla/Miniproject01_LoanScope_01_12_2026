@@ -66,7 +66,7 @@ export function InterestTypesCalculator({ initial }: { initial: Record<string, s
           </Panel>
 
           <Panel title="Fixed vs floating: what if rates move?">
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[30rem] text-sm tabular-nums">
                 <caption className="sr-only">Effect of rate changes on a floating-rate loan</caption>
                 <thead>

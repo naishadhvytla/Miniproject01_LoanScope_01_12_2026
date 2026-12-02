@@ -69,7 +69,7 @@ export function BalanceTransferCalculator({ initial }: { initial: Record<string,
             </div>
           </Panel>
           <Panel title="Side by side">
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[26rem] text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-line text-left text-xs text-muted-foreground">
