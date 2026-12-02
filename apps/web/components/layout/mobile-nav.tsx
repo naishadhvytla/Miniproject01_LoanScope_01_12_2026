@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Accordion, Dialog } from "radix-ui";
 import { ChevronDown, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AccountActions } from "@/components/auth/account-actions";
 import { Logo } from "@/components/brand/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { categoryPath, productPath } from "@/lib/catalogue/paths";
@@ -98,13 +99,8 @@ export function MobileNav({ catalogue }: { catalogue: CategoryWithProducts[] }) 
             </ul>
           </nav>
 
-          <div className="grid gap-2 border-t border-line p-4">
-            <Link href="/credit-report/upload" className={buttonVariants({ size: "lg" })}>
-              Check my eligibility
-            </Link>
-            <Link href="/login" className={buttonVariants({ variant: "secondary", size: "lg" })}>
-              Log in
-            </Link>
+          <div className="border-t border-line p-4">
+            <AccountActions layout="stacked" />
           </div>
         </Dialog.Content>
       </Dialog.Portal>

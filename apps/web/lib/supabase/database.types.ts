@@ -505,10 +505,18 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "match_kb_chunks":
+            "list_my_sessions":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "created_at": string,"id": string,"ip": unknown,"last_active_at": string,"user_agent": string
+            }[]
+                           },
+"match_kb_chunks":
 { Args: { "match_count"?: number,"min_similarity"?: number,"query_embedding": string }; Returns: {
               "content": string,"document_id": string,"id": string,"similarity": number,"slug": string,"title": string
             }[]
+                           },
+"revoke_my_session":
+{ Args: { "target_session": string }; Returns: boolean
                            }
           }
           Enums: {

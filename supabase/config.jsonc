@@ -186,11 +186,11 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://127.0.0.1:3000",
+    "site_url": "http://localhost:3000",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    "additional_redirect_urls": ["http://localhost:3000/auth/callback", "http://127.0.0.1:3000/auth/callback"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -207,7 +207,7 @@
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
-    "enable_manual_linking": false,
+    "enable_manual_linking": true,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
     "minimum_password_length": 6,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
@@ -301,29 +301,24 @@
     },
 
     "sms": {
-      // Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.
-      // To block new signups only, set enable_signup = false under [auth] instead.
-      "enabled": false,
-      // If enabled, users need to confirm their phone number before signing in.
+      // Phone sign-in (PRD §3). In the cloud project this uses Twilio Verify,
+      // configured in the dashboard. Locally the numbers below receive a
+      // fixed code and nothing is sent, so no Twilio account is needed.
+      "enabled": true,
       "enable_confirmations": false,
-      // Template for sending OTP to users
-      "template": "Your code is {{ .Code }}",
-      // Controls the minimum amount of time that must pass before sending another sms otp.
-      "max_frequency": "5s",
-
-      // Use pre-defined map of phone number to OTP for testing.
-      // Keys are the phone number with country code and without the + prefix.
-      // "test_otp": {
-      //   "14152127777": "123456"
-      // },
-
-      // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
-      "twilio": {
-        "enabled": false,
-        "account_sid": "",
-        "message_service_sid": "",
-        // DO NOT commit your Twilio auth token to git. Use environment variable substitution instead:
-        "auth_token": "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
+      "template": "Your LoanScope code is {{ .Code }}",
+      "max_frequency": "30s",
+      "test_otp": {
+        "919999900001": "123456",
+        "919999900002": "123456",
+        "919999900003": "123456"
+      },
+      "twilio_verify": {
+        "enabled": true,
+        "account_sid": "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_ACCOUNT_SID)",
+        "message_service_sid": "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_SERVICE_SID)",
+        // DO NOT commit the Twilio auth token. It is read from the environment.
+        "auth_token": "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_AUTH_TOKEN)"
       }
     },
 
@@ -379,6 +374,18 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      // Google sign-in. Off locally until you add your own OAuth client (see
+      // README). In the cloud project it is enabled in the dashboard.
+      "google": {
+        "enabled": false,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "redirect_uri": "",
+        "url": "",
+        // Required for local sign in with Google.
+        "skip_nonce_check": true,
+        "email_optional": false
+      },
       "apple": {
         "enabled": false,
         "client_id": "",
