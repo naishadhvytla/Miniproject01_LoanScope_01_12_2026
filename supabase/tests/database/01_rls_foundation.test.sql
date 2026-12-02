@@ -14,9 +14,9 @@ select plan(24);
 -- ---------------------------------------------------------------------------
 insert into auth.users (id, email, phone, phone_confirmed_at, raw_user_meta_data)
 values
-  ('11111111-1111-1111-1111-111111111111', 'asha@example.test', '919800000001', now(), '{"full_name":"Asha Test"}'),
-  ('22222222-2222-2222-2222-222222222222', 'ravi@example.test', null, null, '{}'),
-  ('33333333-3333-3333-3333-333333333333', 'admin@example.test', null, null, '{}');
+  ('11111111-1111-1111-1111-111111111111', 'asha.rls@example.test', '919800000001', now(), '{"full_name":"Asha Test"}'),
+  ('22222222-2222-2222-2222-222222222222', 'ravi.rls@example.test', null, null, '{}'),
+  ('33333333-3333-3333-3333-333333333333', 'admin.rls@example.test', null, null, '{}');
 update public.profiles set role = 'admin' where id = '33333333-3333-3333-3333-333333333333';
 
 insert into public.credit_reports (id, user_id, storage_path, mime_type)
