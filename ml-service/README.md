@@ -1,3 +1,13 @@
+---
+title: LoanScope ML
+emoji: 📊
+colorFrom: green
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # LoanScope ML service
 
 FastAPI service that reads credit reports, verifies them and (from Milestone 5) runs the eligibility models. Only the LoanScope Next.js server calls it, with the `X-ML-Secret` header. It is deployed as a Docker app on Hugging Face Spaces.
