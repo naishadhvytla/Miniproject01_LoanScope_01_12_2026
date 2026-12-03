@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DecisionForm } from "@/components/admin/decision-form";
+import { DisburseButton } from "@/components/admin/disburse-button";
 import { APPLICATION_STATUS, ApplicationStatus } from "@/components/applications/status";
 import { FactorBars } from "@/components/eligibility/factor-bars";
 import { RiskLabel } from "@/components/eligibility/status-badge";
@@ -138,10 +139,13 @@ export default async function ApplicationReviewPage({ params }: Props) {
             {["submitted", "under_review"].includes(app.status) ? (
               <DecisionForm id={app.id} status={app.status} />
             ) : (
-              <p className="text-sm">
-                {APPLICATION_STATUS[app.status]?.label}
-                {app.decision_reason && `: ${app.decision_reason}`}
-              </p>
+              <div className="grid gap-4">
+                <p className="text-sm">
+                  {APPLICATION_STATUS[app.status]?.label}
+                  {app.decision_reason && `: ${app.decision_reason}`}
+                </p>
+                {app.status === "approved" && <DisburseButton id={app.id} />}
+              </div>
             )}
           </Panel>
 

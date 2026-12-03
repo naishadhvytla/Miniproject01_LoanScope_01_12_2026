@@ -1,0 +1,6 @@
+{
+  "rows": 30000,
+  "positive_rate": 0.182,
+  "roc_auc": 0.8172,
+  "brier": 0.111
+}

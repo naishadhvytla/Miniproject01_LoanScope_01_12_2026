@@ -23,6 +23,7 @@ export const PROTECTED_PREFIXES = [
   "/eligibility",
   "/apply",
   "/my-loans",
+  "/notifications",
   "/repayments",
   "/admin",
 ] as const;

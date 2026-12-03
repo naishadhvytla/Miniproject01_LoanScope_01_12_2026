@@ -1,0 +1,58 @@
+{
+  "version": "2026.12.03-ew-synthetic",
+  "features": [
+    "months_on_book",
+    "missed_ratio",
+    "late_ratio",
+    "avg_days_late",
+    "partial_count",
+    "currently_overdue",
+    "emi_to_income",
+    "default_prob",
+    "days_since_payment"
+  ],
+  "mean": [
+    30.528044,
+    0.084006,
+    0.194571,
+    4.701447,
+    0.144756,
+    0.183333,
+    0.228673,
+    0.141385,
+    30.234283
+  ],
+  "scale": [
+    17.272104,
+    0.092083,
+    0.145894,
+    6.317313,
+    0.37485,
+    0.38694,
+    0.09769,
+    0.086095,
+    17.240865
+  ],
+  "coef": [
+    -0.170535,
+    0.25187,
+    0.194972,
+    0.217805,
+    0.157564,
+    0.452212,
+    0.177781,
+    0.217022,
+    0.245562
+  ],
+  "intercept": -1.927168,
+  "bands": {
+    "medium": 0.15,
+    "high": 0.35
+  },
+  "metrics": {
+    "rows": 30000,
+    "positive_rate": 0.182,
+    "roc_auc": 0.8172,
+    "brier": 0.111
+  }
+}

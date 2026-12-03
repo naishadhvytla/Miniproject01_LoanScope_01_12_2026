@@ -1,6 +1,7 @@
 import "server-only";
 import { formatINR } from "@/lib/format/inr";
 import { loadProducts, runAssessment } from "@/lib/eligibility/server";
+import { notify } from "@/lib/notifications/server";
 import { pgCode, sqlOne, transaction } from "@/lib/db";
 import type { ApplicationInput } from "./schema";
 import { loanTerms, maxLtvFor } from "./terms";
@@ -77,8 +78,9 @@ export async function saveApplication(userId: string, input: ApplicationInput) {
     input.action === "submit" ? "submitted" : "draft",
   ];
 
+  let saved: { id: string; reference_no: string; status: string; assessmentId: string | null };
   try {
-    return await transaction(async (tx) => {
+    saved = await transaction(async (tx) => {
       // One draft per product: update it in place, or move it to "submitted".
       const [draft] = await tx.query<{ id: string }>(
         "select id from public.loan_applications where user_id = $1 and product_id = $2 and status = 'draft' order by created_at desc limit 1 for update",
@@ -104,6 +106,17 @@ export async function saveApplication(userId: string, input: ApplicationInput) {
     if (pgCode(err) === "23514") throw new ApplicationError(err instanceof Error ? err.message : "Not eligible.", 409);
     throw new ApplicationError("Could not save the application. Please try again.", 500);
   }
+  if (saved.status === "submitted") {
+    await notify(userId, {
+      type: "application.submitted",
+      title: `Application ${saved.reference_no} submitted`,
+      body: `Your ${product.name} application is with a loan officer. We'll tell you when there is a decision.`,
+      link: `/my-loans/${saved.id}`,
+      dedupeKey: `application_submitted:${saved.id}`,
+      email: true,
+    }).catch(() => false);
+  }
+  return saved;
 }
 
 /** Customers may cancel until a decision is made. */
@@ -126,7 +139,10 @@ export async function cancelApplication(userId: string, applicationId: string) {
  * still eligible.
  */
 export async function decideApplication(officerId: string, applicationId: string, action: "review" | "approve" | "reject", reason?: string) {
-  const app = await sqlOne<{ id: string; status: string; user_id: string }>("select id, status, user_id from public.loan_applications where id = $1", [applicationId]);
+  const app = await sqlOne<{ id: string; status: string; user_id: string; reference_no: string }>(
+    "select id, status, user_id, reference_no from public.loan_applications where id = $1",
+    [applicationId],
+  );
   if (!app) throw new ApplicationError("Application not found.", 404);
   if (app.user_id === officerId) throw new ApplicationError("You cannot decide on your own application.", 403);
   if (action === "review") {
@@ -146,6 +162,14 @@ export async function decideApplication(officerId: string, applicationId: string
     if (pgCode(err) === "23514") throw new ApplicationError("The applicant is no longer eligible (for example, their report expired), so this cannot be approved.", 409);
     throw new ApplicationError("Could not record the decision.", 500);
   }
+  await notify(app.user_id, {
+    type: `application.${status}`,
+    title: status === "approved" ? `Application ${app.reference_no} approved` : `Application ${app.reference_no} not approved`,
+    body: `Loan officer's note: ${reason}`,
+    link: `/my-loans/${applicationId}`,
+    dedupeKey: `application_${status}:${applicationId}`,
+    email: true,
+  }).catch(() => false);
   return { status };
 }
 
