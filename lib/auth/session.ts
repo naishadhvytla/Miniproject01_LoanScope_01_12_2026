@@ -1,0 +1,109 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { sql, sqlOne } from "@/lib/db";
+import type { Profile } from "@/lib/db/types";
+
+export const SESSION_COOKIE = "ls_session";
+const SESSION_DAYS = 30;
+
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+
+async function clientInfo() {
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim() || null;
+  return { ip, userAgent: h.get("user-agent")?.slice(0, 300) ?? null };
+}
+
+/**
+ * Start a session for a Voroa Auth user: make sure the profile exists, store a
+ * hashed secret, and set an http-only cookie "<session id>.<secret>".
+ */
+export async function createSession(user: { id: string; email: string; fullName?: string | null }) {
+  await sql(
+    `insert into public.profiles (id, email, full_name) values ($1, lower($2), nullif($3, ''))
+     on conflict (id) do update set email = excluded.email`,
+    [user.id, user.email, user.fullName ?? ""],
+  );
+  const secret = randomBytes(32).toString("base64url");
+  const { ip, userAgent } = await clientInfo();
+  const row = await sqlOne<{ id: string }>(
+    `insert into public.sessions (user_id, secret_hash, user_agent, ip, expires_at)
+     values ($1, $2, $3, $4::inet, now() + make_interval(days => $5)) returning id`,
+    [user.id, hash(secret), userAgent, ip, SESSION_DAYS],
+  );
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, `${row!.id}.${secret}`, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+  });
+}
+
+/** The current session id and user, or null. Cached per request. */
+export const getSession = cache(async () => {
+  const raw = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!raw || !/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{20,}$/.test(raw)) return null;
+  const [id, secret] = raw.split(".") as [string, string];
+  const row = await sqlOne<{ id: string; user_id: string; last_active_at: Date }>(
+    `select id, user_id, last_active_at from public.sessions
+     where id = $1 and secret_hash = $2 and revoked_at is null and expires_at > now()`,
+    [id, hash(secret)],
+  );
+  if (!row) return null;
+  // Touch at most every 5 minutes.
+  if (Date.now() - new Date(row.last_active_at).getTime() > 5 * 60_000) {
+    await sql("update public.sessions set last_active_at = now() where id = $1", [row.id]);
+  }
+  return { sessionId: row.id, userId: row.user_id };
+});
+
+/** The signed-in user's profile, or null. */
+export const getMyProfile = cache(async (): Promise<Profile | null> => {
+  const session = await getSession();
+  if (!session) return null;
+  return sqlOne<Profile>("select * from public.profiles where id = $1", [session.userId]);
+});
+
+/** Kept for existing callers: the signed-in user ({ id, email }) or null. */
+export const getCurrentUser = cache(async () => {
+  const profile = await getMyProfile();
+  return profile ? { id: profile.id, email: profile.email } : null;
+});
+
+/** Like getCurrentUser, but sends signed-out visitors to /login. */
+export async function requireUser(nextPath: string) {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  return user;
+}
+
+export async function endSession() {
+  const session = await getSession();
+  if (session) await sql("update public.sessions set revoked_at = now() where id = $1", [session.sessionId]);
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
+export async function endAllSessions(userId: string) {
+  await sql("update public.sessions set revoked_at = now() where user_id = $1 and revoked_at is null", [userId]);
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
+export type SessionInfo = { id: string; created_at: string; last_active_at: string; user_agent: string | null; ip: string | null };
+
+export async function listSessions(userId: string): Promise<SessionInfo[]> {
+  return sql<SessionInfo>(
+    `select id, created_at, last_active_at, user_agent, host(ip) as ip from public.sessions
+     where user_id = $1 and revoked_at is null and expires_at > now() order by last_active_at desc`,
+    [userId],
+  );
+}
+
+export async function revokeSession(userId: string, sessionId: string): Promise<boolean> {
+  const rows = await sql("update public.sessions set revoked_at = now() where id = $1 and user_id = $2 and revoked_at is null returning id", [sessionId, userId]);
+  return rows.length > 0;
+}

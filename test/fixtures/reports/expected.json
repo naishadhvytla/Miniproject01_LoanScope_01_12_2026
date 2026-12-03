@@ -1,0 +1,591 @@
+{
+ "cibil-prime": {
+  "password": null,
+  "status": "analysed",
+  "bureau": "cibil",
+  "source": "direct",
+  "credit_score": 782,
+  "score_note": null,
+  "report_date": "2026-12-01",
+  "expires_at": "2027-03-01",
+  "confidence": 0.85,
+  "accounts": 3,
+  "enquiries": 1,
+  "flags": [],
+  "features": {
+   "credit_score": 782,
+   "has_score": true,
+   "total_accounts": 3,
+   "active_accounts": 2,
+   "closed_accounts": 1,
+   "total_outstanding": 326000.0,
+   "total_overdue": 0,
+   "total_existing_emi": 12547.0,
+   "credit_utilisation": 0.18,
+   "max_dpd_12m": 0,
+   "max_dpd_24m": 0,
+   "dpd_30_plus_12m": 0,
+   "dpd_30_plus_24m": 0,
+   "dpd_60_plus_24m": 0,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 0,
+   "enquiries_3m": 1,
+   "enquiries_6m": 1,
+   "enquiries_12m": 1,
+   "credit_age_months": 71,
+   "avg_account_age_months": 47.3,
+   "secured_accounts": 1,
+   "unsecured_accounts": 2,
+   "secured_share": 0.3333,
+   "recent_delinquency": false,
+   "thin_file": false,
+   "name_match_score": 100.0,
+   "report_age_days": 10
+  },
+  "plan": [
+   "Keep your oldest credit card open"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "good"
+   ],
+   [
+    "utilisation",
+    "good"
+   ],
+   [
+    "credit_age",
+    "good"
+   ],
+   [
+    "credit_mix",
+    "good"
+   ],
+   [
+    "enquiries",
+    "good"
+   ]
+  ]
+ },
+ "cibil-delinquent": {
+  "password": null,
+  "status": "needs_review",
+  "bureau": "cibil",
+  "source": "direct",
+  "credit_score": 612,
+  "score_note": null,
+  "report_date": "2026-12-01",
+  "expires_at": "2027-03-01",
+  "confidence": 0.85,
+  "accounts": 3,
+  "enquiries": 3,
+  "flags": [
+   "dob_mismatch",
+   "name_mismatch",
+   "pan_mismatch"
+  ],
+  "features": {
+   "credit_score": 612,
+   "has_score": true,
+   "total_accounts": 3,
+   "active_accounts": 2,
+   "closed_accounts": 1,
+   "total_outstanding": 295000.0,
+   "total_overdue": 14500.0,
+   "total_existing_emi": 13950.0,
+   "credit_utilisation": 0.85,
+   "max_dpd_12m": 60,
+   "max_dpd_24m": 60,
+   "dpd_30_plus_12m": 4,
+   "dpd_30_plus_24m": 6,
+   "dpd_60_plus_24m": 2,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 1,
+   "enquiries_3m": 2,
+   "enquiries_6m": 3,
+   "enquiries_12m": 3,
+   "credit_age_months": 59,
+   "avg_account_age_months": 36.7,
+   "secured_accounts": 0,
+   "unsecured_accounts": 3,
+   "secured_share": 0.0,
+   "recent_delinquency": true,
+   "thin_file": false,
+   "name_match_score": 33.333333333333336,
+   "report_age_days": 10
+  },
+  "plan": [
+   "Clear the \u20b914,500 that is overdue now",
+   "Set up auto-debit for every EMI and card bill",
+   "Bring card usage from 85% to below 30%",
+   "Close settled or written-off accounts fully",
+   "Pause new loan or card applications for 6 months",
+   "Keep your oldest credit card open"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "poor"
+   ],
+   [
+    "utilisation",
+    "poor"
+   ],
+   [
+    "credit_age",
+    "fair"
+   ],
+   [
+    "credit_mix",
+    "fair"
+   ],
+   [
+    "enquiries",
+    "fair"
+   ]
+  ]
+ },
+ "cibil-expired": {
+  "password": null,
+  "status": "expired",
+  "bureau": "cibil",
+  "source": "direct",
+  "credit_score": 782,
+  "score_note": null,
+  "report_date": "2026-08-03",
+  "expires_at": "2026-11-01",
+  "confidence": 0.85,
+  "accounts": 3,
+  "enquiries": 1,
+  "flags": [
+   "report_expired"
+  ],
+  "features": {
+   "credit_score": 782,
+   "has_score": true,
+   "total_accounts": 3,
+   "active_accounts": 2,
+   "closed_accounts": 1,
+   "total_outstanding": 326000.0,
+   "total_overdue": 0,
+   "total_existing_emi": 12547.0,
+   "credit_utilisation": 0.18,
+   "max_dpd_12m": 0,
+   "max_dpd_24m": 0,
+   "dpd_30_plus_12m": 0,
+   "dpd_30_plus_24m": 0,
+   "dpd_60_plus_24m": 0,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 0,
+   "enquiries_3m": 1,
+   "enquiries_6m": 1,
+   "enquiries_12m": 1,
+   "credit_age_months": 68,
+   "avg_account_age_months": 44.0,
+   "secured_accounts": 1,
+   "unsecured_accounts": 2,
+   "secured_share": 0.3333,
+   "recent_delinquency": false,
+   "thin_file": false,
+   "name_match_score": 100.0,
+   "report_age_days": 130
+  },
+  "plan": [
+   "Keep your oldest credit card open"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "good"
+   ],
+   [
+    "utilisation",
+    "good"
+   ],
+   [
+    "credit_age",
+    "good"
+   ],
+   [
+    "credit_mix",
+    "good"
+   ],
+   [
+    "enquiries",
+    "good"
+   ]
+  ]
+ },
+ "cibil-tampered": {
+  "password": null,
+  "status": "needs_review",
+  "bureau": "cibil",
+  "source": "direct",
+  "credit_score": 842,
+  "score_note": null,
+  "report_date": "2026-12-01",
+  "expires_at": "2027-03-01",
+  "confidence": 0.85,
+  "accounts": 3,
+  "enquiries": 1,
+  "flags": [
+   "edited_with_pdf_editor",
+   "font_inconsistency",
+   "incremental_update",
+   "modified_after_creation"
+  ],
+  "features": {
+   "credit_score": 842,
+   "has_score": true,
+   "total_accounts": 3,
+   "active_accounts": 2,
+   "closed_accounts": 1,
+   "total_outstanding": 326000.0,
+   "total_overdue": 0,
+   "total_existing_emi": 12547.0,
+   "credit_utilisation": 0.18,
+   "max_dpd_12m": 0,
+   "max_dpd_24m": 0,
+   "dpd_30_plus_12m": 0,
+   "dpd_30_plus_24m": 0,
+   "dpd_60_plus_24m": 0,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 0,
+   "enquiries_3m": 1,
+   "enquiries_6m": 1,
+   "enquiries_12m": 1,
+   "credit_age_months": 71,
+   "avg_account_age_months": 47.3,
+   "secured_accounts": 1,
+   "unsecured_accounts": 2,
+   "secured_share": 0.3333,
+   "recent_delinquency": false,
+   "thin_file": false,
+   "name_match_score": 100.0,
+   "report_age_days": 10
+  },
+  "plan": [
+   "Keep your oldest credit card open"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "good"
+   ],
+   [
+    "utilisation",
+    "good"
+   ],
+   [
+    "credit_age",
+    "good"
+   ],
+   [
+    "credit_mix",
+    "good"
+   ],
+   [
+    "enquiries",
+    "good"
+   ]
+  ]
+ },
+ "crif-prime": {
+  "password": null,
+  "status": "analysed",
+  "bureau": "crif",
+  "source": "aggregator",
+  "credit_score": 782,
+  "score_note": null,
+  "report_date": "2026-12-01",
+  "expires_at": "2027-03-01",
+  "confidence": 0.85,
+  "accounts": 3,
+  "enquiries": 1,
+  "flags": [],
+  "features": {
+   "credit_score": 782,
+   "has_score": true,
+   "total_accounts": 3,
+   "active_accounts": 2,
+   "closed_accounts": 1,
+   "total_outstanding": 326000.0,
+   "total_overdue": 0,
+   "total_existing_emi": 12547.0,
+   "credit_utilisation": 0.18,
+   "max_dpd_12m": 0,
+   "max_dpd_24m": 0,
+   "dpd_30_plus_12m": 0,
+   "dpd_30_plus_24m": 0,
+   "dpd_60_plus_24m": 0,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 0,
+   "enquiries_3m": 1,
+   "enquiries_6m": 1,
+   "enquiries_12m": 1,
+   "credit_age_months": 71,
+   "avg_account_age_months": 47.3,
+   "secured_accounts": 1,
+   "unsecured_accounts": 2,
+   "secured_share": 0.3333,
+   "recent_delinquency": false,
+   "thin_file": false,
+   "name_match_score": 100.0,
+   "report_age_days": 10
+  },
+  "plan": [
+   "Keep your oldest credit card open"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "good"
+   ],
+   [
+    "utilisation",
+    "good"
+   ],
+   [
+    "credit_age",
+    "good"
+   ],
+   [
+    "credit_mix",
+    "good"
+   ],
+   [
+    "enquiries",
+    "good"
+   ]
+  ]
+ },
+ "crif-thin": {
+  "password": null,
+  "status": "needs_review",
+  "bureau": "crif",
+  "source": "aggregator",
+  "credit_score": null,
+  "score_note": "NH",
+  "report_date": "2026-12-01",
+  "expires_at": "2027-03-01",
+  "confidence": 0.85,
+  "accounts": 0,
+  "enquiries": 1,
+  "flags": [
+   "dob_mismatch",
+   "name_mismatch",
+   "pan_mismatch"
+  ],
+  "features": {
+   "credit_score": null,
+   "has_score": false,
+   "total_accounts": 0,
+   "active_accounts": 0,
+   "closed_accounts": 0,
+   "total_outstanding": 0,
+   "total_overdue": 0,
+   "total_existing_emi": 0,
+   "credit_utilisation": null,
+   "max_dpd_12m": 0,
+   "max_dpd_24m": 0,
+   "dpd_30_plus_12m": 0,
+   "dpd_30_plus_24m": 0,
+   "dpd_60_plus_24m": 0,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 0,
+   "enquiries_3m": 1,
+   "enquiries_6m": 1,
+   "enquiries_12m": 1,
+   "credit_age_months": 0,
+   "avg_account_age_months": 0,
+   "secured_accounts": 0,
+   "unsecured_accounts": 0,
+   "secured_share": 0,
+   "recent_delinquency": false,
+   "thin_file": true,
+   "name_match_score": 44.44444444444444,
+   "report_age_days": 10
+  },
+  "plan": [
+   "Build a credit history with a small secured card or loan"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "good"
+   ],
+   [
+    "utilisation",
+    "neutral"
+   ],
+   [
+    "credit_age",
+    "poor"
+   ],
+   [
+    "credit_mix",
+    "poor"
+   ],
+   [
+    "enquiries",
+    "good"
+   ]
+  ]
+ },
+ "experian-delinquent": {
+  "password": null,
+  "status": "needs_review",
+  "bureau": "experian",
+  "source": "direct",
+  "credit_score": 612,
+  "score_note": null,
+  "report_date": "2026-12-01",
+  "expires_at": "2027-03-01",
+  "confidence": 0.85,
+  "accounts": 3,
+  "enquiries": 3,
+  "flags": [
+   "dob_mismatch",
+   "name_mismatch",
+   "pan_mismatch"
+  ],
+  "features": {
+   "credit_score": 612,
+   "has_score": true,
+   "total_accounts": 3,
+   "active_accounts": 2,
+   "closed_accounts": 1,
+   "total_outstanding": 295000.0,
+   "total_overdue": 14500.0,
+   "total_existing_emi": 13950.0,
+   "credit_utilisation": 0.85,
+   "max_dpd_12m": 60,
+   "max_dpd_24m": 60,
+   "dpd_30_plus_12m": 4,
+   "dpd_30_plus_24m": 6,
+   "dpd_60_plus_24m": 2,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 1,
+   "enquiries_3m": 2,
+   "enquiries_6m": 3,
+   "enquiries_12m": 3,
+   "credit_age_months": 59,
+   "avg_account_age_months": 36.7,
+   "secured_accounts": 0,
+   "unsecured_accounts": 3,
+   "secured_share": 0.0,
+   "recent_delinquency": true,
+   "thin_file": false,
+   "name_match_score": 33.333333333333336,
+   "report_age_days": 10
+  },
+  "plan": [
+   "Clear the \u20b914,500 that is overdue now",
+   "Set up auto-debit for every EMI and card bill",
+   "Bring card usage from 85% to below 30%",
+   "Close settled or written-off accounts fully",
+   "Pause new loan or card applications for 6 months",
+   "Keep your oldest credit card open"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "poor"
+   ],
+   [
+    "utilisation",
+    "poor"
+   ],
+   [
+    "credit_age",
+    "fair"
+   ],
+   [
+    "credit_mix",
+    "fair"
+   ],
+   [
+    "enquiries",
+    "fair"
+   ]
+  ]
+ },
+ "cibil-prime-protected": {
+  "password": "10051994",
+  "status": "analysed",
+  "bureau": "cibil",
+  "source": "direct",
+  "credit_score": 782,
+  "score_note": null,
+  "report_date": "2026-12-01",
+  "expires_at": "2027-03-01",
+  "confidence": 0.85,
+  "accounts": 3,
+  "enquiries": 1,
+  "flags": [],
+  "features": {
+   "credit_score": 782,
+   "has_score": true,
+   "total_accounts": 3,
+   "active_accounts": 2,
+   "closed_accounts": 1,
+   "total_outstanding": 326000.0,
+   "total_overdue": 0,
+   "total_existing_emi": 12547.0,
+   "credit_utilisation": 0.18,
+   "max_dpd_12m": 0,
+   "max_dpd_24m": 0,
+   "dpd_30_plus_12m": 0,
+   "dpd_30_plus_24m": 0,
+   "dpd_60_plus_24m": 0,
+   "dpd_90_plus_24m": 0,
+   "written_off_count": 0,
+   "settled_count": 0,
+   "enquiries_3m": 1,
+   "enquiries_6m": 1,
+   "enquiries_12m": 1,
+   "credit_age_months": 71,
+   "avg_account_age_months": 47.3,
+   "secured_accounts": 1,
+   "unsecured_accounts": 2,
+   "secured_share": 0.3333,
+   "recent_delinquency": false,
+   "thin_file": false,
+   "name_match_score": 100.0,
+   "report_age_days": 10
+  },
+  "plan": [
+   "Keep your oldest credit card open"
+  ],
+  "factors": [
+   [
+    "payment_history",
+    "good"
+   ],
+   [
+    "utilisation",
+    "good"
+   ],
+   [
+    "credit_age",
+    "good"
+   ],
+   [
+    "credit_mix",
+    "good"
+   ],
+   [
+    "enquiries",
+    "good"
+   ]
+  ]
+ }
+}

@@ -10,9 +10,6 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 
-# netlify
-.netlify/
-
 # env files (only .env.example is committed)
 .env
 .env.*
@@ -23,10 +20,6 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
-
-# supabase local
-supabase/.branches/
-supabase/.temp/
 
 # python
 __pycache__/

@@ -1,0 +1,104 @@
+{
+  "approval": {
+    "gender": {
+      "by_group": {
+        "female": {
+          "selection_rate": 0.5688,
+          "true_positive_rate": 0.9112,
+          "false_positive_rate": 0.0828,
+          "count": 3534
+        },
+        "male": {
+          "selection_rate": 0.5849,
+          "true_positive_rate": 0.9084,
+          "false_positive_rate": 0.0916,
+          "count": 4466
+        }
+      },
+      "demographic_parity_difference": 0.0161,
+      "demographic_parity_ratio": 0.9725,
+      "equalized_odds_difference": 0.0088
+    },
+    "age_group": {
+      "by_group": {
+        "21\u201330": {
+          "selection_rate": 0.5689,
+          "true_positive_rate": 0.9001,
+          "false_positive_rate": 0.0914,
+          "count": 2271
+        },
+        "31\u201345": {
+          "selection_rate": 0.5742,
+          "true_positive_rate": 0.9044,
+          "false_positive_rate": 0.086,
+          "count": 4349
+        },
+        "46\u201360": {
+          "selection_rate": 0.6024,
+          "true_positive_rate": 0.9407,
+          "false_positive_rate": 0.0883,
+          "count": 1313
+        },
+        "60+": {
+          "selection_rate": 0.6269,
+          "true_positive_rate": 0.9535,
+          "false_positive_rate": 0.0417,
+          "count": 67
+        }
+      },
+      "demographic_parity_difference": 0.058,
+      "demographic_parity_ratio": 0.9076,
+      "equalized_odds_difference": 0.0534
+    }
+  },
+  "default_risk": {
+    "gender": {
+      "female": {
+        "predicted_default_rate": 0.1176,
+        "actual_default_rate": 0.1124,
+        "count": 3522
+      },
+      "male": {
+        "predicted_default_rate": 0.1159,
+        "actual_default_rate": 0.117,
+        "count": 4478
+      }
+    },
+    "age_group": {
+      "21\u201330": {
+        "predicted_default_rate": 0.1123,
+        "actual_default_rate": 0.1148,
+        "count": 2352
+      },
+      "31\u201345": {
+        "predicted_default_rate": 0.1162,
+        "actual_default_rate": 0.1106,
+        "count": 4304
+      },
+      "46\u201360": {
+        "predicted_default_rate": 0.1258,
+        "actual_default_rate": 0.1304,
+        "count": 1281
+      },
+      "60+": {
+        "predicted_default_rate": 0.1238,
+        "actual_default_rate": 0.1111,
+        "count": 63
+      }
+    }
+  },
+  "summary": {
+    "gender": {
+      "demographic_parity_difference": 0.0161,
+      "demographic_parity_ratio": 0.9725,
+      "equalized_odds_difference": 0.0088,
+      "needs_investigation": false
+    },
+    "age_group": {
+      "demographic_parity_difference": 0.058,
+      "demographic_parity_ratio": 0.9076,
+      "equalized_odds_difference": 0.0534,
+      "needs_investigation": false
+    }
+  }
+}

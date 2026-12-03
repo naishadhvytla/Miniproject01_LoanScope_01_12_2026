@@ -1,0 +1,94 @@
+{
+  "version": "2026.12.03-synthetic-json",
+  "data_source": "synthetic",
+  "approval": {
+    "test": {
+      "roc_auc": 0.9745,
+      "pr_auc": 0.98,
+      "f1": 0.924,
+      "ks": 0.8264,
+      "brier": 0.0614,
+      "threshold": 0.6,
+      "confusion_matrix": {
+        "tn": 2947,
+        "fp": 283,
+        "fn": 431,
+        "tp": 4339
+      },
+      "positive_rate": 0.5962
+    },
+    "rows": {
+      "train": 25600,
+      "calibration": 6400,
+      "test": 8000
+    }
+  },
+  "default_risk": {
+    "test": {
+      "roc_auc": 0.8456,
+      "pr_auc": 0.4956,
+      "f1": 0.3481,
+      "ks": 0.5333,
+      "brier": 0.0765,
+      "threshold": 0.5,
+      "confusion_matrix": {
+        "tn": 6994,
+        "fp": 86,
+        "fn": 708,
+        "tp": 212
+      },
+      "positive_rate": 0.115
+    },
+    "rows": {
+      "train": 25600,
+      "calibration": 6400,
+      "test": 8000
+    }
+  },
+  "safe_amount": {
+    "test": {
+      "mae": 0.0277,
+      "rmse": 0.0404,
+      "r2": 0.95
+    },
+    "rows": {
+      "train": 32000,
+      "test": 8000
+    },
+    "amount_space": {
+      "mae": 59910.052,
+      "rmse": 142126.8084,
+      "r2": 0.9844,
+      "median_abs_pct_error": 0.0555
+    }
+  },
+  "rate": {
+    "test": {
+      "mae": 0.39,
+      "rmse": 0.5714,
+      "r2": 0.9858
+    },
+    "rows": {
+      "train": 32000,
+      "test": 8000
+    }
+  },
+  "anomaly": {
+    "threshold": 21.246274
+  },
+  "fairness": {
+    "gender": {
+      "demographic_parity_difference": 0.0161,
+      "demographic_parity_ratio": 0.9725,
+      "equalized_odds_difference": 0.0088,
+      "needs_investigation": false
+    },
+    "age_group": {
+      "demographic_parity_difference": 0.058,
+      "demographic_parity_ratio": 0.9076,
+      "equalized_odds_difference": 0.0534,
+      "needs_investigation": false
+    }
+  },
+  "training_seconds": 4.1
+}
