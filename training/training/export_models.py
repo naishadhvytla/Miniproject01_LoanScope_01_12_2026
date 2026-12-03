@@ -36,7 +36,7 @@ from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 
-from app.models.schema import CATEGORICAL, DERIVED, RAW_COLUMNS, RAW_NUMERIC, DerivedFeatures, emi
+from app.models.schema import DERIVED, RAW_COLUMNS, RAW_NUMERIC, DerivedFeatures, emi
 from training import datasets
 from training.evaluate import classification_metrics, regression_metrics
 from training.fairness import fairness_audit
@@ -75,7 +75,7 @@ def base_matrix(raw: pd.DataFrame) -> tuple[np.ndarray, list[str]]:
 class LinearPrep:
     """Median imputation + missing indicators + standardisation, for the linear model."""
 
-    def fit(self, X: np.ndarray) -> "LinearPrep":
+    def fit(self, X: np.ndarray) -> LinearPrep:
         self.medians = np.nanmedian(X, axis=0)
         self.medians = np.where(np.isnan(self.medians), 0.0, self.medians)
         self.indicator_cols = [i for i in range(X.shape[1]) if np.isnan(X[:, i]).any()]

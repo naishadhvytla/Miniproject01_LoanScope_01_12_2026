@@ -20,9 +20,7 @@ def fixture_bytes(name: str) -> bytes:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(
-        ml_service_secret="test-secret", pan_hash_pepper=PEPPER, llm_api_key="", allowed_file_hosts="files.test"
-    )
+    return Settings(pan_hash_pepper=PEPPER, llm_api_key="")
 
 
 @pytest.fixture

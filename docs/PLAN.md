@@ -55,6 +55,17 @@ Logo notes:
 - Real credit reports supplied by the owner are used **only** to understand layouts. They are never committed, never used as fixtures, never sent to an external API from this workspace.
 - Synthetic sample PDFs (watermarked **SAMPLE – FAKE DATA**) are generated for CIBIL-style, CRIF-style and Experian-style layouts, with several personas (thin file, prime, delinquent, mismatched name, tampered, expired).
 
+### 0.4 Platform change: rebuilt on Voroa (2026-12-03, owner's request)
+
+This replaces the Supabase / Netlify / Hugging Face parts of §0.2 (kept above as history):
+- **Hosting:** one Next.js web service on **Voroa**, **Voroa PostgreSQL** and **Voroa Auth** (email + password, optional Google). No Render, no Hugging Face. Single npm package (no monorepo); SQL migrations in `db/migrations/`, applied by `scripts/migrate.mjs` as Voroa's pre-deploy command.
+- **Authorisation:** server-side ownership checks plus Postgres triggers as the backstop (Supabase RLS is gone). Own session table + httpOnly cookie.
+- **ML in the web app:** models trained in Python are exported to JSON and run in Node (XGBoost + TreeSHAP, isotonic calibration, logistic regression, anomaly z-scores). The report reader is a TypeScript port of the Python pipeline (pdf.js), tested for parity. `training/` keeps the Python training code and the reference pipeline; the FastAPI service was removed.
+- **Report PDFs** are stored in Postgres (`report_files`, with consent, 180-day retention).
+- **LLM:** any model the key can use. `claude-*` goes through the Anthropic API and everything else through the OpenAI-compatible API (`LLM_API_STYLE` overrides), via `LLM_BASE_URL` (e.g. ScaleMax). The Haiku-only restriction was dropped.
+- **Knowledge base:** Postgres full-text search (weighted title + content) instead of embeddings. Free, no embedding model to host, good enough for a curated FAQ-sized corpus.
+- **Daily job:** Voroa cron needs a paid plan, so a GitHub Actions schedule calls `/api/jobs/daily`, with a lazy in-app fallback.
+
 ---
 
 ## Milestone 1 — Foundation ✅ (2026-12-02)
@@ -180,46 +191,51 @@ Notes:
 - EMIs fall on the 5th: by the 20th → next month, later → the month after.
 - Officers cannot decide on their own applications. Non-staff get a 404 for `/admin` and 403 from the decision API.
 
-## Milestone 8 — Repayments, payments, early warning, notifications
-- [ ] Schedule generation on approval/disbursal (reducing balance)
-- [ ] Repayments page: statuses, progress ring, prepayment simulation, foreclosure quote
-- [ ] Razorpay test checkout + webhook (signature verify, idempotent) → mark paid
-- [ ] Early-warning model + daily Netlify scheduled function; nudges
-- [ ] Notifications: in-app and email (Resend) for key events; EMI-due-in-3-days job; report-expiry job (no SMS)
-- [!] Owner: Razorpay test keys, Resend key
+## Milestone 8 — Repayments, payments, early warning, notifications ✅ (2026-12-03)
+- [x] Simulated disbursal creates a reducing-balance schedule (EMI rounded to the rupee, last row absorbs rounding); DB locks amounts and dates
+- [x] Repayments pages: progress ring, next EMI + Pay, statuses (IST dates), foreclosure quote (floating 0%, fixed 4%), part-payment simulator
+- [x] Razorpay test checkout + webhook (HMAC signature checks, idempotent apply), or a built-in test provider (success / failure) when no keys are set
+- [x] Early-warning logistic model (AUC 0.817, synthetic) with top factors; high band → deduplicated notification with tips
+- [x] Daily job: statuses, due-in-3-days and missed-EMI reminders (deduplicated), early warnings, 180-day report deletion, expired sessions; `job_runs` log; GitHub Actions schedule + lazy fallback
+- [x] Notifications: in-app bell with unread count, notifications page; email copies via Resend when configured (no SMS)
 
-## Milestone 9 — AI Assistant (core done 2026-12-02)
-- [x] Claude Haiku only (`LLM_MODEL` must be `claude-haiku-*`), Anthropic SDK with optional `LLM_BASE_URL` gateway (ScaleMax)
-- [x] Streaming chat API `POST /api/assistant` + `/assistant` page: suggested questions, English / Hindi / Telugu replies, clearable history (kept only in this browser tab)
-- [x] Signed-in mode: a short masked summary of the user's own profile, report, eligibility and applications (read with RLS) in a `<user_context>` block
-- [x] Guardrails: no approval promises, no investment advice, off-topic refusal, PII masking (PAN, Aadhaar, card, phone), injection-safe context, 20 messages/minute limit, disclaimer
-- [ ] KB with embeddings (pgvector), tool calling (EMI calculator, schedules), floating widget, "talk to a loan officer" tickets — next session
+## Milestone 9 — AI Assistant ✅ (2026-12-03)
+- [x] Any model via one client (Anthropic or OpenAI-compatible API, streaming, tool calls, 4-round limit); live-checked with Claude and GPT models through ScaleMax
+- [x] Knowledge base (`db/kb/*.md` + every product page) in Postgres full-text search; answers cite sources `[n]`
+- [x] Tools: EMI, safe loan, product comparison, KB search; signed-in only and scoped to the user: eligibility, credit summary, application status, schedule, decision explanation, talk to a loan officer (ticket)
+- [x] English / Hindi / Telugu, guardrails (no approval promises, PII masking, injection-safe data blocks, rate limit), saved history for signed-in users with delete
+- [x] Floating widget on every page; "Ask the AI about this" from calculators
 
-## Milestone 10 — Admin portal + monitoring + fairness
-- [ ] KPIs, report review queue (side-by-side PDF + extracted data, overrides), application queue
-- [ ] Product manager CRUD with rules JSON editor + validation
-- [ ] KB manager (upload → chunk → embed)
-- [ ] Model monitoring: versions, prediction distribution, PSI drift, fairness metrics, AI portfolio insights
-- [ ] Audit log viewer; user/role management
+## Milestone 10 — Admin portal + monitoring + fairness ✅ (2026-12-03)
+- [x] Overview KPIs (queues, users, reports, eligibility and approval rates, applications by status, EMI collection rate, risk mix), daily job "Run now", AI portfolio insights from aggregates only
+- [x] Report review queue: PDF beside extracted data (staff-only file endpoint, audited), correct score/date, accept (valid 90 days from report date) or reject, customer notified
+- [x] Support ticket queue with replies
+- [x] Product editor (rules JSON validated with the Zod schema), updates the site and the KB
+- [x] KB manager: add markdown / text / PDF, delete added documents
+- [x] Model monitoring: test metrics, fairness audit (gender, age group), PSI drift, prediction histogram, versions
+- [x] Audit log viewer (filters, paging); user role management (no self-change, last admin protected, sessions revoked)
 
-## Milestone 11 — PWA, adapters, polish, e2e, docs, deploy
-- [ ] PWA (manifest, service worker, offline calculators, push)
-- [ ] `BureauProvider` interface; `ManualUploadProvider`; stubs for CIBIL / Experian / Account Aggregator behind a feature flag
-- [ ] Dark mode, i18n polish, email statements, sample loan agreement PDF, referral link
-- [ ] Security headers + CSP in `netlify.toml`; rate limiting; PII-masked structured logs
-- [ ] Playwright e2e: login → profile → upload sample → eligibility → apply → approve → schedule → test EMI paid
-- [ ] Lighthouse ≥ 90 (home + a product page)
-- [ ] `README.md` (beginner setup), `docs/architecture.md` (system, ER, sequence diagrams)
-- [!] Owner: Netlify site, HF Space, Supabase cloud project
+## Milestone 11 — PWA, adapters, polish, e2e, docs, deploy ✅ (2026-12-03, see open items)
+- [x] PWA: manifest, service worker (offline page, calculators offline, static assets; never personal pages or API responses)
+- [x] `BureauProvider` interface; `ManualUploadProvider`; CIBIL / Experian / Equifax / CRIF / Account Aggregator stubs behind `BUREAU_DIRECT_PULL`
+- [x] Security headers + CSP (`next.config.ts`), HSTS, frame and permissions policies; login rate limits (per IP, configurable, and per account)
+- [x] `/api/health` (liveness) and `?deep=1` (database readiness) for Voroa health checks
+- [x] `voroa.yaml` blueprint (database, web service, pre-deploy migrations, health check, generated secrets)
+- [x] Playwright e2e across the journey: sign-up → profile → upload sample → eligibility → apply → officer approve → disburse → schedule → test EMI paid → reminders/early warning; assistant; admin portal; platform (59 passing)
+- [x] Database rule tests (`tests/db`, ported from the pgTAP suite) in CI on a fresh Postgres
+- [x] `README.md` (beginner Voroa deploy guide, local setup), `docs/architecture.md` (system, ER, sequence diagrams)
+- [x] Removed the obsolete FastAPI service and Dockerfile
+- [x] Dark mode (follows the device setting)
+- [ ] Lighthouse ≥ 90 audit (home + a product page): not run here, because the session's permission policy blocked it. Run it in Chrome DevTools on the deployed site
+- [ ] Push notifications (PWA): in-app + email notifications are live; web push needs VAPID keys and is not built
+- [ ] Optional enhancements from PRD §15: Hindi/Telugu **UI** toggle (the assistant already replies in them), email statements, sample loan agreement PDF, referral link
 
 ---
 
-## 12. Owner actions checklist (filled in as milestones need them)
-- [ ] Supabase cloud project (URL, anon key, service-role key) — account exists
-- [ ] Google Cloud OAuth client (web) → Supabase Google provider
-- [ ] Anthropic API key
-- [ ] Razorpay test-mode keys + webhook secret (optional — mock provider used until then)
-- [ ] Resend API key + sender domain (optional — console fallback until then)
-- [ ] Hugging Face Space (Docker SDK) — account exists
-- [ ] Netlify site linked to the repo — account exists
-- [ ] (Optional) Kaggle API token for dataset downloads — not available; synthetic-data pipeline first
+## 12. Owner actions checklist
+- [ ] Voroa: create the database + web service (blueprint or by hand), turn on Auth, set Site/Redirect URLs, add env vars (README → Deploy)
+- [ ] Merge `develop` into `main` (Voroa deploys `main`)
+- [ ] GitHub secrets `APP_URL` and `CRON_SECRET` for the daily job
+- [ ] Make yourself admin: `npm run user:role -- you@example.com admin`
+- [ ] **Rotate the ScaleMax API key** that was shared in chat, and put the new one only in Voroa's environment
+- [ ] Optional: Razorpay test keys + webhook; Resend key + domain (also as Voroa Auth SMTP for real users); Google OAuth client

@@ -16,7 +16,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:migrate": "node --env-file-if-exists=.env.local --disable-warning=ExperimentalWarning scripts/migrate.mjs",
+    "test:db": "node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run --config vitest.db.config.mts",
     "db:seed": "node --env-file-if-exists=.env.local --disable-warning=ExperimentalWarning scripts/migrate.mjs --seed-only",
+    "user:role": "node --env-file-if-exists=.env.local scripts/set-role.mjs",
     "db:up": "docker compose -f docker-compose.dev.yml up -d",
     "db:down": "docker compose -f docker-compose.dev.yml down",
     "seed:generate": "node db/catalogue/generate-seed.ts"

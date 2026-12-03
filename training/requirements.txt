@@ -1,6 +1,4 @@
-# Runtime dependencies (Hugging Face Space image). Pinned for reproducible builds.
-fastapi==0.165.0
-uvicorn[standard]==0.55.0
+# Reference pipeline and training dependencies (the web app runs the exported models in Node). Pinned for reproducible builds.
 pydantic==2.14.4
 pydantic-settings==2.16.3
 httpx==0.29.0

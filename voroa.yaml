@@ -1,0 +1,39 @@
+# Voroa blueprint (https://getvoroa.com/docs/blueprint-spec/).
+# Apply it from the Voroa dashboard (New → Blueprint) after connecting this
+# GitHub repository. Region is chosen in the dashboard when you create the
+# resources (pick Mumbai, India: Voroa Auth needs an India-region database).
+#
+# Secrets that Voroa cannot know (AUTH_URL, LLM_API_KEY, ...) are NOT listed
+# here: add them in the web service's Environment tab. See README → Deploy.
+version: 1
+
+databases:
+  - name: loanscope-db
+    type: postgres
+    version: 16
+
+services:
+  - name: loanscope
+    type: web
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    # Runs before each deploy goes live: applies new migrations, the loan
+    # catalogue and the assistant's knowledge base (all idempotent).
+    preDeployCommand: npm run db:migrate
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: loanscope-db
+      - key: DATABASE_POOL_MAX
+        value: "5"
+      - key: PAN_HASH_PEPPER
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: LLM_MODEL
+        value: claude-haiku-5-5
+      - key: LLM_BASE_URL
+        value: https://api.scalemax.pro
+      - key: NEXT_PUBLIC_GOOGLE_LOGIN
+        value: "false"

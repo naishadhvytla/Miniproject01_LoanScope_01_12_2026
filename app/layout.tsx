@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AssistantWidget } from "@/components/assistant/widget";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { publicEnv } from "@/lib/env";
 import { inter, outfit } from "./fonts";
 import "./globals.css";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <main id="main">{children}</main>
         <SiteFooter />
         <AssistantWidget />
+        <RegisterServiceWorker />
       </body>
     </html>
   );

@@ -27,3 +27,32 @@ jobs:
           DATABASE_URL: postgres://build:build@localhost:5432/build
           AUTH_URL: http://localhost:9999
           PAN_HASH_PEPPER: build-only-pepper-value
+
+  database:
+    # Migrations, catalogue and knowledge-base load on an empty Postgres, then
+    # the rules the database enforces on its own (tests/db).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: loanscope
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/loanscope
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - name: Migrations are safe to run twice
+        run: npm run db:migrate
+      - run: npm run test:db
