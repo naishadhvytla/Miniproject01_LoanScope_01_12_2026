@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Lightbulb, Share2 } from "lucide-react";
+import { Bot, Check, Lightbulb, Share2 } from "lucide-react";
+import { askAssistant } from "@/components/assistant/ask";
 import { Button } from "@/components/ui/button";
 
 /**
- * "Explain this" + "Share". The explanation is written from the numbers on
- * screen in plain language. (Milestone 9 adds the AI-written version.)
+ * "Explain this" + "Ask the AI" + "Share". The explanation is written from the
+ * numbers on screen; "Ask the AI" hands the same numbers to the assistant.
  */
 export function CalcActions({ explanation }: { explanation: string[] }) {
   const [open, setOpen] = useState(false);
@@ -33,6 +34,14 @@ export function CalcActions({ explanation }: { explanation: string[] }) {
         <Button variant="secondary" size="sm" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           <Lightbulb aria-hidden="true" />
           {open ? "Hide explanation" : "Explain this"}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => askAssistant(`Explain this calculator result in simple terms and tell me what to watch out for. ${explanation.join(" ")}`)}
+        >
+          <Bot aria-hidden="true" />
+          Ask the AI about this
         </Button>
         <Button variant="secondary" size="sm" onClick={share}>
           {copied ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}

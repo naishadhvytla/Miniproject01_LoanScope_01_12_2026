@@ -1,63 +1,91 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse, type NextRequest } from "next/server";
 import { userContext } from "@/lib/ai/context";
-import { chatSchema, isHaikuModel, maskPii, systemPrompt } from "@/lib/ai/guardrails";
-import { serverEnv } from "@/lib/env.server";
+import { chatSchema, maskPii, systemPrompt, type KnowledgeSnippet } from "@/lib/ai/guardrails";
+import { agent, llmConfigured } from "@/lib/ai/llm";
+import { runTool, toolsFor, type ToolContext } from "@/lib/ai/tools";
 import { getCurrentUser } from "@/lib/auth/session";
+import { sql, sqlOne } from "@/lib/db";
+import { searchKb } from "@/lib/kb/search";
+import { rateLimited } from "@/lib/rate-limit";
 
-// Simple per-instance limit: 20 messages per minute per user or IP.
-const hits = new Map<string, number[]>();
-function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < 60_000);
-  recent.push(now);
-  hits.set(key, recent);
-  return recent.length > 20;
-}
+export const maxDuration = 120;
 
-/** Streaming chat with Claude Haiku (PRD §9). Returns plain text chunks. */
+const REFUSAL = "Sorry, I can't help with that. Ask me about loans, EMIs or credit scores.";
+
+/**
+ * Streaming chat (PRD §11) on any configured model. The response is
+ * newline-delimited JSON events: {"t":"session"|"tool"|"text"|"sources"|"error","v":...}.
+ */
 export async function POST(request: NextRequest) {
-  const env = serverEnv();
-  if (!env.LLM_API_KEY) return NextResponse.json({ error: "The assistant is not configured yet." }, { status: 503 });
-  if (!isHaikuModel(env.LLM_MODEL)) return NextResponse.json({ error: "The assistant only runs on Claude Haiku." }, { status: 503 });
-
+  if (!llmConfigured()) return NextResponse.json({ error: "The assistant is not configured yet." }, { status: 503 });
   const parsed = chatSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid message." }, { status: 400 });
 
-  const auth = { user: await getCurrentUser() };
-  const key = auth.user?.id ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-  if (rateLimited(key)) return NextResponse.json({ error: "You're sending messages too fast. Please wait a minute." }, { status: 429 });
+  const user = await getCurrentUser();
+  const key = user?.id ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  if (rateLimited(`assistant:${key}`, 20, 60_000)) return NextResponse.json({ error: "You're sending messages too fast. Please wait a minute." }, { status: 429 });
 
-  const context = auth.user ? await userContext(auth.user.id) : null;
-  const client = new Anthropic({ apiKey: env.LLM_API_KEY, baseURL: env.LLM_BASE_URL, maxRetries: 2, timeout: 60_000 });
   const messages = parsed.data.messages.map((m) => ({ role: m.role, content: maskPii(m.content) }));
+  const question = messages.at(-1)!.content;
+
+  // Saved conversation (signed-in users only; never someone else's).
+  let sessionId: string | null = null;
+  if (user) {
+    const existing = parsed.data.sessionId
+      ? await sqlOne<{ id: string }>("select id from public.chat_sessions where id = $1 and user_id = $2", [parsed.data.sessionId, user.id])
+      : null;
+    sessionId =
+      existing?.id ??
+      (await sqlOne<{ id: string }>("insert into public.chat_sessions (user_id, title, language) values ($1, $2, $3) returning id", [user.id, question.slice(0, 80), parsed.data.language]))!.id;
+    await sql("insert into public.chat_messages (session_id, user_id, role, content) values ($1, $2, 'user', $3)", [sessionId, user.id, question]);
+  }
+
+  const [context, hits] = await Promise.all([user ? userContext(user.id) : Promise.resolve(null), searchKb(question, 4).catch(() => [])]);
+  const ctx: ToolContext = { userId: user?.id ?? null, conversation: messages, sources: hits.map((h) => ({ title: h.title, url: h.url })) };
+  const knowledge: KnowledgeSnippet[] = hits.map((h, i) => ({ n: i + 1, title: h.title, text: h.content }));
+  const toolsUsed: string[] = [];
 
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const send = (t: string, v: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify({ t, v })}\n`));
+      if (sessionId) send("session", sessionId);
+      let reply = "";
       try {
-        const stream = client.messages.stream({
-          model: env.LLM_MODEL,
-          max_tokens: 1024,
-          output_config: { effort: "low" },
-          system: systemPrompt(parsed.data.language, context),
+        for await (const event of agent({
+          system: systemPrompt(parsed.data.language, context, knowledge, Boolean(user)),
           messages,
-        });
-        for await (const event of stream) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            controller.enqueue(encoder.encode(event.delta.text));
+          maxTokens: 1024,
+          tools: toolsFor(Boolean(user)),
+          execute: (name, input) => runTool(name, input, ctx),
+        })) {
+          if (event.type === "text") {
+            reply += event.text;
+            send("text", event.text);
+          } else if (event.type === "tool") {
+            toolsUsed.push(event.name);
+            send("tool", event.name);
+          } else if (event.type === "refusal") {
+            reply += `\n\n${REFUSAL}`;
+            send("text", `\n\n${REFUSAL}`);
           }
         }
-        const final = await stream.finalMessage();
-        if (final.stop_reason === "refusal") controller.enqueue(encoder.encode("\n\nSorry, I can't help with that. Ask me about loans, EMIs or credit scores."));
-        if (final.stop_reason === "max_tokens") controller.enqueue(encoder.encode("…"));
+        // Only list the sources the answer actually cites.
+        const cited = ctx.sources.map((s, i) => ({ n: i + 1, ...s })).filter((s) => reply.includes(`[${s.n}]`));
+        if (cited.length) send("sources", cited);
+        if (sessionId && user && reply.trim()) {
+          await sql("insert into public.chat_messages (session_id, user_id, role, content, tool_calls, sources) values ($1, $2, 'assistant', $3, $4, $5)", [
+            sessionId, user.id, maskPii(reply), JSON.stringify(toolsUsed), JSON.stringify(cited),
+          ]);
+          await sql("update public.chat_sessions set updated_at = now() where id = $1", [sessionId]);
+        }
       } catch (err) {
-        console.error("assistant_failed", err instanceof Anthropic.APIError ? err.status : err instanceof Error ? err.name : "error");
-        controller.enqueue(encoder.encode("Sorry, the assistant is unavailable right now. Please try again in a minute."));
+        console.error("assistant_failed", err instanceof Error ? err.message.slice(0, 200) : "error");
+        send("error", "Sorry, the assistant is unavailable right now. Please try again in a minute.");
       } finally {
         controller.close();
       }
     },
   });
-  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  return new Response(body, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
 }

@@ -2,7 +2,7 @@
 /**
  * Applies db/migrations/*.sql in order (each in its own transaction, recorded
  * in app.schema_migrations), then loads the loan catalogue from db/seed.sql
- * (idempotent: insert or update). Safe to run on every deploy; Voroa runs it
+ * and the assistant's knowledge base (idempotent: insert or update). Safe to run on every deploy; Voroa runs it
  * as the pre-deploy command.
  *
  *   node scripts/migrate.mjs            migrations + catalogue
@@ -13,6 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { loadKnowledgeBase } from "./kb-loader.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = new Set(process.argv.slice(2));
@@ -63,6 +64,9 @@ try {
     await client.query(readFileSync(join(root, "db/seed.sql"), "utf8"));
     const { rows } = await client.query("select count(*)::int as n from public.loan_products");
     console.log(`ok (${rows[0].n} products)`);
+    process.stdout.write("loading assistant knowledge base ... ");
+    const kb = await loadKnowledgeBase(client, root);
+    console.log(`ok (${kb.docs} documents, ${kb.chunks} chunks, ${kb.changed} updated)`);
   }
 } finally {
   await client.query("select pg_advisory_unlock(727001)").catch(() => {});

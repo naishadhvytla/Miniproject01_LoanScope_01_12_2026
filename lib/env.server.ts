@@ -19,6 +19,8 @@ const serverSchema = z.object({
   LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   LLM_MODEL: z.string().default("claude-haiku-5-5"),
   LLM_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  /** auto (default), anthropic or openai. */
+  LLM_API_STYLE: z.preprocess(emptyToUndefined, z.enum(["auto", "anthropic", "openai"]).optional()),
   RAZORPAY_KEY_ID: z.preprocess(emptyToUndefined, z.string().optional()),
   RAZORPAY_KEY_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
   RAZORPAY_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),

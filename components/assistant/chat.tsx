@@ -1,45 +1,83 @@
 "use client";
 
-import { Bot, Send, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Bot, History, Send, Trash2, UserRound } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import type { AskDetail } from "./ask";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Source = { n: number; title: string; url: string | null };
+type Msg = { role: "user" | "assistant"; content: string; sources?: Source[] };
+type Lang = "en" | "hi" | "te";
+type Saved = { id: string; title: string; updated_at: string };
 
-const CHIPS = [
-  "Which loans am I eligible for?",
-  "How can I improve my credit score?",
-  "What EMI would ₹5 lakh for 3 years cost at 12%?",
-  "What is FOIR and why does it matter?",
-  "Should I choose a longer tenure?",
-];
-const STORAGE = "loanscope.assistant";
+const CHIPS: Record<Lang, string[]> = {
+  en: ["Which loan suits me?", "Why was I rejected?", "How do I improve my score?", "Explain my report", "What EMI would ₹5 lakh for 3 years cost at 12%?"],
+  hi: ["मेरे लिए कौन-सा लोन सही है?", "मेरा आवेदन क्यों अस्वीकार हुआ?", "मैं अपना क्रेडिट स्कोर कैसे सुधारूँ?", "मेरी रिपोर्ट समझाइए"],
+  te: ["నాకు ఏ లోన్ సరిపోతుంది?", "నా దరఖాస్తు ఎందుకు తిరస్కరించబడింది?", "నా క్రెడిట్ స్కోర్ ఎలా మెరుగుపరచాలి?", "నా రిపోర్ట్ వివరించండి"],
+};
 
-/** Chat with the LoanScope Assistant (Claude Haiku). History stays in this browser and can be cleared. */
-export function AssistantChat() {
+const TOOL_LABELS: Record<string, string> = {
+  calculate_emi: "Calculating the EMI…",
+  estimate_safe_loan: "Working out a safe amount…",
+  compare_products: "Comparing loan products…",
+  search_knowledge_base: "Searching LoanScope guides…",
+  get_my_eligibility: "Checking your eligibility results…",
+  get_my_credit_summary: "Reading your credit report summary…",
+  get_application_status: "Checking your application…",
+  get_repayment_schedule: "Checking your repayments…",
+  explain_decision: "Looking at the decision…",
+  talk_to_loan_officer: "Creating a request for a loan officer…",
+};
+
+/**
+ * Chat with the LoanScope Assistant. Signed-in users' conversations are saved
+ * (and can be deleted); visitors' stay in this browser tab only.
+ */
+export function AssistantChat({ compact = false, ask = null }: { compact?: boolean; ask?: AskDetail | null }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
-  const [language, setLanguage] = useState<"en" | "hi" | "te">("en");
+  const [language, setLanguage] = useState<Lang>("en");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(STORAGE) ?? "[]") as Msg[];
-      if (Array.isArray(saved)) setMessages(saved.slice(-20));
-    } catch {
-      // Storage blocked: start empty.
-    }
+  const loadSaved = useCallback(async () => {
+    const res = await fetch("/api/assistant/sessions", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setSaved(((await res.json()) as { sessions: Saved[] }).sessions);
   }, []);
+
   useEffect(() => {
-    try {
-      sessionStorage.setItem(STORAGE, JSON.stringify(messages.slice(-20)));
-    } catch {
-      // Ignore.
-    }
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { signedIn?: boolean }) => {
+        setSignedIn(Boolean(d.signedIn));
+        if (d.signedIn) void loadSaved();
+      })
+      .catch(() => {});
+  }, [loadSaved]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages]);
+  }, [messages, status]);
+
+  // A question handed over by an "Ask the AI" button (sent once per request).
+  const lastAsk = useRef<number | null>(null);
+  useEffect(() => {
+    if (ask && ask.id !== lastAsk.current && !busy) {
+      lastAsk.current = ask.id;
+      void send(ask.text);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask]);
 
   async function send(text: string) {
     const content = text.trim().slice(0, 2000);
@@ -48,11 +86,15 @@ export function AssistantChat() {
     setMessages([...history, { role: "assistant", content: "" }]);
     setInput("");
     setBusy(true);
+    setNotice(null);
+    let reply = "";
+    let sources: Source[] | undefined;
+    const show = () => setMessages([...history, { role: "assistant", content: reply, sources }]);
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: history.filter((m) => m.content), language }),
+        body: JSON.stringify({ messages: history.filter((m) => m.content).map(({ role, content }) => ({ role, content })), language, sessionId: sessionId ?? undefined }),
       });
       if (!res.ok || !res.body) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -60,18 +102,74 @@ export function AssistantChat() {
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let reply = "";
+      let buffer = "";
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        reply += decoder.decode(value, { stream: true });
-        setMessages([...history, { role: "assistant", content: reply }]);
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const ev = JSON.parse(line) as { t: string; v: unknown };
+          if (ev.t === "session") setSessionId(ev.v as string);
+          else if (ev.t === "tool") setStatus(TOOL_LABELS[ev.v as string] ?? "Working…");
+          else if (ev.t === "text") {
+            setStatus(null);
+            reply += ev.v as string;
+            show();
+          } else if (ev.t === "sources") {
+            sources = ev.v as Source[];
+            show();
+          } else if (ev.t === "error") {
+            reply = reply ? `${reply}\n\n${ev.v as string}` : (ev.v as string);
+            show();
+          }
+        }
       }
+      if (signedIn) void loadSaved();
     } catch (err) {
       setMessages([...history, { role: "assistant", content: err instanceof Error ? err.message : "Something went wrong." }]);
     } finally {
       setBusy(false);
+      setStatus(null);
     }
+  }
+
+  async function openSaved(id: string) {
+    const res = await fetch(`/api/assistant/sessions/${id}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as { messages: Msg[] };
+    setMessages(data.messages.map((m) => ({ ...m, sources: Array.isArray(m.sources) && m.sources.length ? m.sources : undefined })));
+    setSessionId(id);
+    setShowHistory(false);
+  }
+
+  async function deleteSaved(id: string | "all") {
+    await fetch(id === "all" ? "/api/assistant/sessions" : `/api/assistant/sessions/${id}`, { method: "DELETE" });
+    if (id === "all" || id === sessionId) newChat();
+    await loadSaved();
+  }
+
+  function newChat() {
+    setMessages([]);
+    setSessionId(null);
+    setNotice(null);
+  }
+
+  async function talkToOfficer() {
+    const lastQuestion = [...messages].reverse().find((m) => m.role === "user")?.content;
+    const res = await fetch("/api/support", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        subject: (lastQuestion ?? "Help with my loan").slice(0, 120),
+        body: lastQuestion ?? "I would like to talk to a loan officer.",
+        conversation: messages.filter((m) => m.content).map(({ role, content }) => ({ role, content: content.slice(0, 4000) })),
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    setNotice(res.ok ? { tone: "success", text: "A loan officer will reply in your notifications, usually within one working day." } : { tone: "error", text: data.error ?? "Could not create the request." });
   }
 
   function onSubmit(e: FormEvent) {
@@ -80,32 +178,67 @@ export function AssistantChat() {
   }
 
   return (
-    <div className="flex min-h-[32rem] flex-col rounded-xl border border-line bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
+    <div className={cn("flex flex-col rounded-xl border border-line bg-surface", compact ? "h-full min-h-0" : "min-h-[34rem]")}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
         <p className="flex items-center gap-2 font-medium">
           <Bot className="size-5 text-accent" aria-hidden="true" /> LoanScope Assistant
         </p>
-        <div className="flex items-center gap-2">
-          <label htmlFor="assistant-language" className="sr-only">
+        <div className="flex flex-wrap items-center gap-1">
+          <label htmlFor={compact ? "widget-language" : "assistant-language"} className="sr-only">
             Reply language
           </label>
-          <Select id="assistant-language" value={language} onChange={(e) => setLanguage(e.target.value as "en" | "hi" | "te")} className="h-9 w-auto py-0 text-sm">
+          <Select id={compact ? "widget-language" : "assistant-language"} value={language} onChange={(e) => setLanguage(e.target.value as Lang)} className="h-9 w-auto py-0 text-sm">
             <option value="en">English</option>
             <option value="hi">हिन्दी</option>
             <option value="te">తెలుగు</option>
           </Select>
-          <Button variant="ghost" size="sm" onClick={() => setMessages([])} disabled={busy || messages.length === 0} aria-label="Clear chat">
-            <Trash2 aria-hidden="true" /> Clear
+          {signedIn && (
+            <Button variant="ghost" size="sm" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory} aria-label="Past conversations">
+              <History aria-hidden="true" />
+              {!compact && "History"}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" onClick={newChat} disabled={busy || messages.length === 0} aria-label="New chat">
+            <Trash2 aria-hidden="true" />
+            {!compact && "New chat"}
           </Button>
         </div>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite" aria-busy={busy}>
+      {showHistory && (
+        <div className="border-b border-line bg-rail p-3 text-sm">
+          {saved.length === 0 ? (
+            <p className="text-muted-foreground">No saved conversations yet.</p>
+          ) : (
+            <>
+              <ul className="grid max-h-48 gap-1 overflow-y-auto">
+                {saved.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-2">
+                    <button type="button" onClick={() => openSaved(s.id)} className="min-w-0 truncate text-left hover:text-accent">
+                      {s.title}
+                    </button>
+                    <button type="button" onClick={() => deleteSaved(s.id)} className="shrink-0 text-muted-foreground hover:text-danger" aria-label={`Delete conversation: ${s.title}`}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={() => deleteSaved("all")} className="mt-2 text-sm font-medium text-danger underline">
+                Delete all conversation history
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite" aria-busy={busy}>
         {messages.length === 0 && (
           <div>
-            <p className="text-muted-foreground">Ask about loans, EMIs, eligibility or your credit score. Try:</p>
+            <p className="text-muted-foreground">
+              Ask about loans, EMIs, eligibility or your credit score.{!signedIn && " Sign in for answers about your own report and loans."} Try:
+            </p>
             <ul className="mt-4 flex flex-wrap gap-2">
-              {CHIPS.map((c) => (
+              {CHIPS[language].map((c) => (
                 <li key={c}>
                   <button type="button" onClick={() => send(c)} className="rounded-full border border-line px-3 py-1.5 text-left text-sm hover:border-accent hover:text-accent">
                     {c}
@@ -117,25 +250,45 @@ export function AssistantChat() {
         )}
         {messages.map((m, i) => (
           <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-            <p
-              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[0.95rem] leading-relaxed [overflow-wrap:anywhere] ${
-                m.role === "user" ? "bg-primary text-primary-foreground" : "bg-rail"
-              }`}
-            >
-              <span className="sr-only">{m.role === "user" ? "You: " : "Assistant: "}</span>
-              {m.content || (busy && i === messages.length - 1 ? "Thinking…" : "")}
-            </p>
+            <div className={cn("max-w-[88%] rounded-2xl px-4 py-2.5 text-[0.95rem] leading-relaxed", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-rail")}>
+              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                <span className="sr-only">{m.role === "user" ? "You: " : "Assistant: "}</span>
+                {m.content || (busy && i === messages.length - 1 ? (status ?? "Thinking…") : "")}
+              </p>
+              {m.sources && m.sources.length > 0 && (
+                <div className="mt-2 border-t border-line pt-2 text-xs">
+                  <p className="font-medium">Sources</p>
+                  <ol className="mt-1 grid gap-0.5">
+                    {m.sources.map((s) => (
+                      <li key={s.n}>
+                        [{s.n}]{" "}
+                        {s.url ? (
+                          <Link href={s.url} className="underline hover:text-accent">
+                            {s.title}
+                          </Link>
+                        ) : (
+                          s.title
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {m.role === "assistant" && m.content && <p className="mt-1 text-[0.7rem] text-muted-foreground">AI-generated, for guidance only.</p>}
+            </div>
           </div>
         ))}
+        {busy && status && messages.at(-1)?.content && <p className="text-sm text-muted-foreground">{status}</p>}
+        {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
         <div ref={endRef} />
       </div>
 
       <form onSubmit={onSubmit} className="flex gap-2 border-t border-line p-3">
-        <label htmlFor="assistant-input" className="sr-only">
+        <label htmlFor={compact ? "widget-input" : "assistant-input"} className="sr-only">
           Your question
         </label>
         <input
-          id="assistant-input"
+          id={compact ? "widget-input" : "assistant-input"}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           maxLength={2000}
@@ -147,9 +300,14 @@ export function AssistantChat() {
           <Send aria-hidden="true" />
         </Button>
       </form>
-      <p className="px-4 pb-3 text-xs text-muted-foreground">
-        AI answers can be wrong. LoanScope is not a lender and cannot promise approval. Never share OTPs, passwords or your full PAN or Aadhaar.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
+        <p className="text-xs text-muted-foreground">AI answers can be wrong. LoanScope is not a lender. Never share OTPs, passwords or your full PAN or Aadhaar.</p>
+        {signedIn && (
+          <button type="button" onClick={talkToOfficer} className="inline-flex items-center gap-1 text-sm font-medium text-accent underline">
+            <UserRound className="size-4" aria-hidden="true" /> Talk to a loan officer
+          </button>
+        )}
+      </div>
     </div>
   );
 }
