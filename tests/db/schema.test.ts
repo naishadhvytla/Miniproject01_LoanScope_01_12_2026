@@ -96,8 +96,9 @@ describe("profiles", () => {
 
   it("allows one account per PAN and only masked PANs", async () => {
     const id = await customer();
-    const [{ pan_hash }] = await q<{ pan_hash: string }>("select pan_hash from public.profiles where id = $1", [id]);
-    await fails("insert into public.profiles (id, email, pan_hash) values ($1, 'dup@db.test', $2)", [randomUUID(), pan_hash], /duplicate key/);
+    const [row] = await q<{ pan_hash: string }>("select pan_hash from public.profiles where id = $1", [id]);
+    const panHash = row!.pan_hash;
+    await fails("insert into public.profiles (id, email, pan_hash) values ($1, 'dup@db.test', $2)", [randomUUID(), panHash], /duplicate key/);
     await fails("update public.profiles set pan_masked = 'ABCDE1234F' where id = $1", [id], /pan_masked/);
   });
 });
