@@ -302,6 +302,8 @@ def main() -> None:
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
     (out / "fairness.json").write_text(json.dumps(fairness, indent=2))
+    # A copy the web app reads for its model-monitoring page.
+    (model_dir / "report.json").write_text(json.dumps({"metrics": metrics, "fairness": fairness}, indent=1))
     write_cards(out, bundle, metrics, fairness)
     (ROOT / "models" / "CURRENT").write_text(version + "\n")
     print(f"Done in {time.time() - started:.0f}s -> lib/ml/models/current.json ({(model_dir / 'current.json').stat().st_size // 1024} KB)")

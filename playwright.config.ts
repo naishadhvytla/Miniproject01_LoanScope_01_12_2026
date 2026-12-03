@@ -19,7 +19,7 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `LLM_API_KEY= npm run start -- --port ${PORT}`,
+        command: `LLM_API_KEY= LOGIN_IP_LIMIT=1000 npm run start -- --port ${PORT}`,
         url: baseURL,
         reuseExistingServer: true,
         timeout: 120_000,

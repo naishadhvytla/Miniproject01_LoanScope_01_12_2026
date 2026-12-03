@@ -58,7 +58,7 @@ test.describe("navigation", () => {
   test("desktop mega-menu opens, switches category and closes with Escape", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "desktop only");
     await page.goto("/");
-    const trigger = page.getByRole("button", { name: "Loans" });
+    const trigger = page.getByRole("button", { name: "Loans", exact: true });
     await trigger.focus();
     await page.keyboard.press("Enter");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");

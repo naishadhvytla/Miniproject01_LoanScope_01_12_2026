@@ -61,3 +61,35 @@ export function productToMarkdown(p: ProductLike): string {
   for (const f of c.faqs ?? []) out.push("", `## ${f.q}`, "", f.a);
   return out.join("\n");
 }
+
+type Query = { query: (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]> };
+
+/**
+ * Index (or re-index) one document inside the caller's transaction. Skips the
+ * work when the text has not changed. Returns true when the index changed.
+ */
+export async function indexDocument(
+  tx: Query,
+  doc: { slug: string; sourceType: "markdown" | "pdf" | "product_page" | "faq"; markdown: string; url?: string | null; createdBy?: string | null; title?: string },
+  hash: string,
+): Promise<boolean> {
+  const [existing] = await tx.query("select id, metadata from public.kb_documents where slug = $1", [doc.slug]);
+  if ((existing?.metadata as { hash?: string } | undefined)?.hash === hash) return false;
+  const parsed = chunkMarkdown(doc.markdown);
+  const title = doc.title?.trim() || parsed.title;
+  const [row] = await tx.query(
+    `insert into public.kb_documents (title, slug, source_type, status, metadata, created_by)
+     values ($1, $2, $3, 'embedded', $4, $5)
+     on conflict (slug) do update set title = excluded.title, source_type = excluded.source_type, status = 'embedded', metadata = excluded.metadata
+     returning id`,
+    [title, doc.slug, doc.sourceType, JSON.stringify({ hash, url: doc.url ?? null }), doc.createdBy ?? null],
+  );
+  const id = row!.id as string;
+  await tx.query("delete from public.kb_chunks where document_id = $1", [id]);
+  for (const [i, chunk] of parsed.chunks.entries()) {
+    await tx.query("insert into public.kb_chunks (document_id, chunk_index, title, content, metadata) values ($1, $2, $3, $4, $5)", [
+      id, i, chunk.heading === parsed.title ? title : `${title}: ${chunk.heading}`, chunk.content, JSON.stringify({ heading: chunk.heading }),
+    ]);
+  }
+  return true;
+}
