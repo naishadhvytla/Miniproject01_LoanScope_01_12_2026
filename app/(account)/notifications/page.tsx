@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/layout/container";
 import { MarkAllRead } from "@/components/notifications/mark-read";
+import { PushToggle } from "@/components/notifications/push-toggle";
+import { publicEnv } from "@/lib/env";
+import { pushConfigured } from "@/lib/notifications/push";
 import { requireUser } from "@/lib/auth/session";
 import { sql } from "@/lib/db";
 import { cn } from "@/lib/utils";
@@ -25,6 +28,11 @@ export default async function NotificationsPage() {
         </div>
         {unread > 0 && <MarkAllRead />}
       </div>
+      {pushConfigured() && (
+        <div className="mt-6 max-w-3xl">
+          <PushToggle publicKey={publicEnv.NEXT_PUBLIC_VAPID_PUBLIC_KEY!} />
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="mt-8 text-muted-foreground">No notifications yet. We&apos;ll let you know about your reports, applications and EMIs here.</p>
       ) : (

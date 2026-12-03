@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { db } from "./support/local";
+import { signInAsCustomer } from "./support/reports";
 
 // Milestone 11: security headers, PWA and health check.
 test("pages are served with security headers and no CSP violations", async ({ page }) => {
@@ -57,4 +59,23 @@ test("health check: liveness and database readiness", async ({ request }) => {
   expect((await live.json()).status).toBe("ok");
   const ready = await (await request.get("/api/health?deep=1")).json();
   expect(ready.db).toBe("ok");
+});
+
+test("push notifications: a device can opt in and out", async ({ page, context, request }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "runs once");
+  expect((await request.post("/api/push", { data: {} })).status()).toBe(401);
+  const userId = await signInAsCustomer(page, "push.e2e@example.test");
+  await db("delete from public.push_subscriptions where user_id = $1", [userId]);
+  const keys = { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" };
+  expect((await page.request.post("/api/push", { data: { endpoint: "http://push.example.test/sub", keys } })).status()).toBe(400);
+  const endpoint = "https://push.example.test/sub/e2e";
+  expect((await page.request.post("/api/push", { data: { endpoint, keys } })).ok()).toBe(true);
+  expect((await db("select 1 from public.push_subscriptions where user_id = $1 and endpoint = $2", [userId, endpoint])).length).toBe(1);
+  expect((await page.request.delete("/api/push", { data: { endpoint } })).ok()).toBe(true);
+  expect((await db("select 1 from public.push_subscriptions where user_id = $1", [userId])).length).toBe(0);
+
+  await context.grantPermissions(["notifications"]);
+  await page.goto("/notifications");
+  // Headless Chromium reports notification permission as denied, so either state is shown.
+  await expect(page.getByText(/Get EMI reminders and decisions on this device|Notifications are blocked for this site/)).toBeVisible();
 });

@@ -4,7 +4,7 @@
  * Next.js build assets, icons, the offline page, and the calculator pages
  * (public, no personal data), so calculators work offline.
  */
-const VERSION = "loanscope-v3";
+const VERSION = "loanscope-v4";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/calculators", "/brand/icon-192x192.png", "/brand/icon-512x512.png", "/favicon.ico"];
 const isCalculator = (path) => path === "/calculators" || path.startsWith("/calculators/");
@@ -67,4 +67,33 @@ self.addEventListener("fetch", (event) => {
     );
   }
   // Everything else (API, data, images) goes straight to the network.
+});
+
+// Web push: show the notification; open the related page when tapped.
+self.addEventListener("push", (event) => {
+  let data = { title: "LoanScope", body: "You have a new notification.", link: "/notifications" };
+  try {
+    data = { ...data, ...(event.data ? event.data.json() : {}) };
+  } catch {
+    /* keep the defaults */
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: "/brand/icon-192x192.png",
+      badge: "/brand/icon-192x192.png",
+      data: { link: typeof data.link === "string" && data.link.startsWith("/") ? data.link : "/notifications" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.link ?? "/notifications", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url === target);
+      return open ? open.focus() : self.clients.openWindow(target);
+    }),
+  );
 });

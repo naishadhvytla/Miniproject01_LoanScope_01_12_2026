@@ -50,7 +50,7 @@ export const reportReviewSchema = z.discriminatedUnion("action", [
 
 /** An officer resolves a report the pipeline could not verify on its own. */
 export async function reviewReport(staffId: string, reportId: string, input: z.infer<typeof reportReviewSchema>) {
-  return transaction(async (tx) => {
+  const result = await transaction(async (tx) => {
     const [r] = await tx.query<{ user_id: string; status: string; credit_score: number | null }>(
       "select user_id, status, credit_score from public.credit_reports where id = $1 for update",
       [reportId],
@@ -63,11 +63,7 @@ export async function reviewReport(staffId: string, reportId: string, input: z.i
         [reportId, staffId, input.notes],
       );
       await tx.query("delete from public.report_files where report_id = $1", [reportId]);
-      await notify(r.user_id, {
-        type: "credit_report.rejected", title: "We could not accept your credit report",
-        body: `Our team reviewed it: ${input.notes}`, link: `/credit-report/${reportId}`, dedupeKey: `report_review:${reportId}`,
-      }, tx);
-      return { status: "rejected" as const, userId: r.user_id };
+      return { status: "rejected" as const, userId: r.user_id, overrides: [] as string[] };
     }
     const reportDate = new Date(`${input.report_date}T00:00:00+05:30`);
     if (Number.isNaN(reportDate.getTime()) || reportDate.getTime() > Date.now()) throw new AdminError("The report date cannot be in the future.");
@@ -82,14 +78,24 @@ export async function reviewReport(staffId: string, reportId: string, input: z.i
     const overrides: Record<string, unknown> = { report_date: input.report_date };
     if (input.credit_score != null && input.credit_score !== r.credit_score) overrides.credit_score = input.credit_score;
     await tx.query("update public.credit_report_data set overrides = overrides || $2::jsonb where report_id = $1", [reportId, JSON.stringify(overrides)]);
-    await notify(r.user_id, {
-      type: `credit_report.${status}`,
-      title: status === "analysed" ? "Your credit report is verified" : "Your credit report is verified but too old",
-      body: status === "analysed" ? "Our team checked it. You can now check your loan eligibility." : "Reports older than 90 days cannot be used for eligibility. Upload a newer one.",
-      link: `/credit-report/${reportId}`, dedupeKey: `report_review:${reportId}`, email: true,
-    }, tx);
     return { status, userId: r.user_id, overrides: Object.keys(overrides) };
   }, staffId);
+
+  // After commit, so email and push go out only for a saved decision.
+  const link = `/credit-report/${reportId}`;
+  const dedupeKey = `report_review:${reportId}`;
+  if (result.status === "rejected") {
+    await notify(result.userId, { type: "credit_report.rejected", title: "We could not accept your credit report", body: `Our team reviewed it: ${input.notes}`, link, dedupeKey, email: true });
+  } else {
+    const ok = result.status === "analysed";
+    await notify(result.userId, {
+      type: `credit_report.${result.status}`,
+      title: ok ? "Your credit report is verified" : "Your credit report is verified but too old",
+      body: ok ? "Our team checked it. You can now check your loan eligibility." : "Reports older than 90 days cannot be used for eligibility. Upload a newer one.",
+      link, dedupeKey, email: true,
+    });
+  }
+  return result;
 }
 
 /* ---------------------------------------------------------------- Support */

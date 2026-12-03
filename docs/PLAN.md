@@ -227,7 +227,7 @@ Notes:
 - [x] Removed the obsolete FastAPI service and Dockerfile
 - [x] Dark mode (follows the device setting)
 - [ ] Lighthouse ≥ 90 audit (home + a product page): not run here, because the session's permission policy blocked it. Run it in Chrome DevTools on the deployed site
-- [ ] Push notifications (PWA): in-app + email notifications are live; web push needs VAPID keys and is not built
+- [x] Push notifications (PWA, opt-in per device, VAPID keys in env); every notification also goes out as push to devices that opted in
 - [ ] Optional enhancements from PRD §15: Hindi/Telugu **UI** toggle (the assistant already replies in them), email statements, sample loan agreement PDF, referral link
 
 ---

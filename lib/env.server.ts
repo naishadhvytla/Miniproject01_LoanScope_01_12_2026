@@ -27,6 +27,9 @@ const serverSchema = z.object({
   RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().optional()),
   CRON_SECRET: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
+  /** Web push (optional): create a key pair with `npx web-push generate-vapid-keys`. */
+  VAPID_PRIVATE_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  VAPID_SUBJECT: z.preprocess(emptyToUndefined, z.string().optional()),
 });
 
 let cached: z.infer<typeof serverSchema> | undefined;

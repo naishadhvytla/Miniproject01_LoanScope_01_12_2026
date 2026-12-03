@@ -2,6 +2,7 @@ import "server-only";
 import { sql, sqlOne, type Tx } from "@/lib/db";
 import { serverEnv } from "@/lib/env.server";
 import { appUrl } from "@/lib/app-url";
+import { sendPush } from "./push";
 
 export type NewNotification = {
   type: string;
@@ -16,8 +17,9 @@ export type NewNotification = {
 
 /**
  * In-app notification, plus an email for key events when RESEND_API_KEY is
- * set (PRD §8.6). SMS was dropped with phone sign-in. Inside a transaction,
- * pass `tx`; the email is then sent by `flushEmail` after commit.
+ * set (PRD §8.6), and a web push to devices that opted in. SMS was dropped with
+ * phone sign-in. Inside a transaction (`tx`), only the in-app row is written:
+ * call notify after commit when email or push should go out.
  */
 export async function notify(userId: string, n: NewNotification, tx?: Tx): Promise<boolean> {
   const run = tx ? tx.query : sql;
@@ -29,7 +31,10 @@ export async function notify(userId: string, n: NewNotification, tx?: Tx): Promi
     [userId, n.type, n.title, n.body, n.link ?? null, n.dedupeKey ?? null, JSON.stringify({ in_app: true, email: Boolean(n.email && emailConfigured()) })],
   );
   const created = rows.length > 0;
-  if (created && n.email && !tx) await sendEmail(userId, n);
+  if (created && !tx) {
+    if (n.email) await sendEmail(userId, n);
+    await sendPush(userId, n).catch((err) => console.error("push_failed", err instanceof Error ? err.message : err));
+  }
   return created;
 }
 

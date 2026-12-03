@@ -93,6 +93,7 @@ On the web service's **Environment** tab, add these. Values marked *blueprint* a
 | `NEXT_PUBLIC_GOOGLE_LOGIN` | `off` (or `on` after step 3.5) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional, Razorpay **test mode** keys. Leave empty to use the built-in test payment screen |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional, email copies of notifications |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional, phone/desktop push notifications. Create the pair on your computer with `npx web-push generate-vapid-keys`; subject e.g. `mailto:you@example.com` |
 
 `NEXT_PUBLIC_*` values are built into the page code, so redeploy after changing them. Never put any of these values in the repository.
 
