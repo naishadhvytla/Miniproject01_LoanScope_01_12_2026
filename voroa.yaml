@@ -36,4 +36,4 @@ services:
       - key: LLM_BASE_URL
         value: https://api.scalemax.pro
       - key: NEXT_PUBLIC_GOOGLE_LOGIN
-        value: "false"
+        value: "off"

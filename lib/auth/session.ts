@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { sql, sqlOne } from "@/lib/db";
 import type { Profile } from "@/lib/db/types";
+import { REFERRAL_CODE, REFERRAL_COOKIE } from "@/lib/referrals";
 
 export const SESSION_COOKIE = "ls_session";
 const SESSION_DAYS = 30;
@@ -22,11 +23,25 @@ async function clientInfo() {
  * hashed secret, and set an http-only cookie "<session id>.<secret>".
  */
 export async function createSession(user: { id: string; email: string; fullName?: string | null }) {
-  await sql(
+  const created = await sqlOne<{ inserted: boolean }>(
     `insert into public.profiles (id, email, full_name) values ($1, lower($2), nullif($3, ''))
-     on conflict (id) do update set email = excluded.email`,
+     on conflict (id) do update set email = excluded.email
+     returning (xmax = 0) as inserted`,
     [user.id, user.email, user.fullName ?? ""],
   );
+  const jar = await cookies();
+  // A new account that arrived through someone's referral link (/r/<code>).
+  const ref = jar.get(REFERRAL_COOKIE)?.value;
+  if (ref) {
+    if (created?.inserted && REFERRAL_CODE.test(ref)) {
+      await sql(
+        `update public.profiles set referred_by = r.id from public.profiles r
+          where profiles.id = $1 and profiles.referred_by is null and r.referral_code = lower($2) and r.id <> $1`,
+        [user.id, ref],
+      );
+    }
+    jar.delete(REFERRAL_COOKIE);
+  }
   const secret = randomBytes(32).toString("base64url");
   const { ip, userAgent } = await clientInfo();
   const row = await sqlOne<{ id: string }>(
@@ -34,7 +49,6 @@ export async function createSession(user: { id: string; email: string; fullName?
      values ($1, $2, $3, $4::inet, now() + make_interval(days => $5)) returning id`,
     [user.id, hash(secret), userAgent, ip, SESSION_DAYS],
   );
-  const jar = await cookies();
   jar.set(SESSION_COOKIE, `${row!.id}.${secret}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

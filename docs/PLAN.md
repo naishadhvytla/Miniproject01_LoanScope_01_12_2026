@@ -228,7 +228,10 @@ Notes:
 - [x] Dark mode (follows the device setting)
 - [ ] Lighthouse ≥ 90 audit (home + a product page): not run here, because the session's permission policy blocked it. Run it in Chrome DevTools on the deployed site
 - [x] Push notifications (PWA, opt-in per device, VAPID keys in env); every notification also goes out as push to devices that opted in
-- [ ] Optional enhancements from PRD §15: Hindi/Telugu **UI** toggle (the assistant already replies in them), email statements, sample loan agreement PDF, referral link
+- [x] Sample loan agreement PDF: watermarked "SAMPLE" agreement with a Key Fact Statement for approved loans (`/api/applications/[id]/agreement`, owner or staff, audited)
+- [x] Monthly statements: the daily job sends one in-app + email statement per loan for the previous month (deduplicated)
+- [x] Referral link: `/r/<code>` on the profile page; new accounts record who invited them; count shown (no rewards)
+- [ ] Hindi/Telugu **UI** toggle (the assistant already understands and replies in Hindi and Telugu; translating every page is left for later)
 
 ---
 

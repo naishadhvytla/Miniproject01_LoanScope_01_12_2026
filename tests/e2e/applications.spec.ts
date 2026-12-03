@@ -86,6 +86,15 @@ test("Milestone 7 acceptance: apply, officer review and approval", async ({ page
   await expect(page.getByText("Income and repayment history support this amount.").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel application" })).toHaveCount(0);
+
+  // A watermarked sample agreement (Key Fact Statement) can be downloaded once approved.
+  await expect(page.getByRole("link", { name: "Download sample loan agreement (PDF)" })).toBeVisible();
+  const agreement = await page.request.get(`/api/applications/${appId}/agreement`);
+  expect(agreement.status()).toBe(200);
+  expect(agreement.headers()["content-type"]).toBe("application/pdf");
+  expect((await agreement.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  const other = await page.request.get("/api/applications/00000000-0000-4000-8000-000000000000/agreement");
+  expect(other.status()).toBe(404);
   approvedAppId = appId;
 });
 
@@ -141,10 +150,12 @@ test("Milestone 8: disbursal, EMI schedule, payments, reminders and early warnin
   const result = await job.json();
   expect(result.missed_reminders).toBeGreaterThanOrEqual(3);
   expect(result.high_risk).toBeGreaterThanOrEqual(1);
+  expect(result.statements).toBeGreaterThanOrEqual(1);
 
-  // Reminders are not sent twice.
+  // Reminders and statements are not sent twice.
   const second = await (await page.request.post("/api/jobs/daily", { headers: { authorization: `Bearer ${secret}` } })).json();
   expect(second.missed_reminders).toBe(0);
+  expect(second.statements).toBe(0);
 
   await page.reload();
   await expect(page.getByText(/EMIs overdue/)).toBeVisible();
@@ -154,6 +165,7 @@ test("Milestone 8: disbursal, EMI schedule, payments, reminders and early warnin
   await expect(page.getByText("EMI 2 is overdue")).toBeVisible();
   await expect(page.getByText("You may find your next EMI hard to pay")).toBeVisible();
   await expect(page.getByText("EMI 1 paid")).toBeVisible();
+  await expect(page.getByText(/statement for loan LS-/).first()).toBeVisible();
   await page.getByRole("button", { name: "Mark all as read" }).click();
   await expect(page.getByText("You're all caught up.")).toBeVisible();
 });

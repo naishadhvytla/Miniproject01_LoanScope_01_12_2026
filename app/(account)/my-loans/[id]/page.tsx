@@ -36,6 +36,7 @@ export default async function LoanDetailPage({ params, searchParams }: Props) {
   const purposeKey = (app.purpose ?? "").split(":")[0] as keyof typeof purposeLabels;
   const cancellable = ["draft", "submitted", "under_review"].includes(app.status);
   const hasSchedule = ["disbursed", "active", "closed"].includes(app.status);
+  const hasAgreement = ["approved", "disbursed", "active", "closed"].includes(app.status);
 
   return (
     <Container className="py-10 md:py-14">
@@ -82,6 +83,11 @@ export default async function LoanDetailPage({ params, searchParams }: Props) {
               <Link href={`/repayments/${app.id}`} className={buttonVariants()}>
                 Repayment schedule
               </Link>
+            )}
+            {hasAgreement && (
+              <a href={`/api/applications/${app.id}/agreement`} className={buttonVariants({ variant: "secondary" })} download>
+                Download sample loan agreement (PDF)
+              </a>
             )}
             {cancellable && <CancelApplicationButton id={app.id} />}
           </div>

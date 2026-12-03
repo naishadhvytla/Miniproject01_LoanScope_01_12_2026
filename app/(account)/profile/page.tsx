@@ -5,6 +5,7 @@ import { Container } from "@/components/layout/container";
 import { CompletenessMeter } from "@/components/profile/completeness-meter";
 import { ConsentsPanel } from "@/components/profile/consents-panel";
 import { DeleteAccount } from "@/components/profile/delete-account";
+import { InviteLink } from "@/components/profile/invite-link";
 import { EmploymentForm } from "@/components/profile/employment-form";
 import { FinancialsForm } from "@/components/profile/financials-form";
 import { PanForm } from "@/components/profile/pan-form";
@@ -16,6 +17,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getMyProfile, getSession, listSessions, requireUser } from "@/lib/auth/session";
 import { profileCompleteness, profileRequirements } from "@/lib/profile/completeness";
 import { currentConsents, type ConsentType } from "@/lib/profile/consents";
+import { appUrl } from "@/lib/app-url";
 import { sql } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false } };
@@ -36,7 +38,7 @@ export default async function ProfilePage() {
   const profile = await getMyProfile();
   if (!profile) throw new Error("Profile missing for signed-in user");
 
-  const [consentRows, reports, sessions, session] = await Promise.all([
+  const [consentRows, reports, sessions, session, invited] = await Promise.all([
     sql<{ type: string; granted: boolean; granted_at: string | null; revoked_at: string | null; created_at: string }>(
       "select type, granted, granted_at, revoked_at, created_at from public.consents where user_id = $1",
       [user.id],
@@ -47,7 +49,9 @@ export default async function ProfilePage() {
     ),
     listSessions(user.id),
     getSession(),
+    sql<{ n: number }>("select count(*)::int as n from public.profiles where referred_by = $1", [user.id]),
   ]);
+  const invitedCount = invited[0]?.n ?? 0;
 
   const requirements = profileRequirements(profile);
   const percent = profileCompleteness(profile);
@@ -164,6 +168,15 @@ export default async function ProfilePage() {
           <ProfileSection id="consents" title="Consents" description="Under the Digital Personal Data Protection Act 2023 you can give or withdraw each consent at any time.">
             <ConsentsPanel state={consentState} />
           </ProfileSection>
+
+          {profile.referral_code && (
+            <ProfileSection id="invite" title="Invite friends" description="Share your link. Friends who sign up with it are counted here. There are no rewards: LoanScope is a free guidance tool.">
+              <InviteLink url={appUrl(`/r/${profile.referral_code}`)} />
+              <p className="mt-3 text-sm text-muted-foreground">
+                {invitedCount === 0 ? "No one has joined with your link yet." : `${invitedCount} ${invitedCount === 1 ? "person has" : "people have"} joined with your link.`}
+              </p>
+            </ProfileSection>
+          )}
 
           <ProfileSection id="sign-in" title="Sign-in and security">
             <SignInMethods email={profile.email} />

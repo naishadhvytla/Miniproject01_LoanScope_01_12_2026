@@ -17,7 +17,11 @@ test("a new user signs up, confirms the email and completes the profile", async 
   // The sample PAN used below must not belong to another test user.
   await db("update public.profiles set pan_hash = null, pan_masked = null where pan_masked = 'XXXXX1234F'");
 
-  await page.goto("/signup");
+  // The new user arrives through another user's referral link.
+  const referrerId = await createConfirmedUser(TEST_EMAILS.other);
+  const [referrer] = await db<{ referral_code: string }>("select referral_code from public.profiles where id = $1", [referrerId]);
+  await page.goto(`/r/${referrer!.referral_code}`);
+  await expect(page).toHaveURL(/\/signup$/);
   await page.getByLabel("Full name").fill("Asha Rao");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill("short");
@@ -39,6 +43,9 @@ test("a new user signs up, confirms the email and completes the profile", async 
   await expect(page).toHaveURL(/\/profile$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   await expect(page.getByText(email).first()).toBeVisible();
+  expect((await profileByEmail(email))?.referred_by).toBe(referrerId);
+  await expect(page.getByRole("heading", { name: "Invite friends" })).toBeVisible();
+  await expect(page.getByLabel("Your invite link")).toHaveValue(/\/r\/[0-9a-f]{8}$/);
 
   // Personal details, including a mobile number (contact only, no SMS)
   await page.getByLabel("Full name").fill("Asha Rao");

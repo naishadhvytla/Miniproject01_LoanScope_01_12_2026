@@ -8,6 +8,7 @@ import { formatINR } from "@/lib/format/inr";
 import { earlyWarning, EW_FACTOR_LABELS, EW_MODEL_VERSION } from "@/lib/ml/early-warning";
 import { notify, sendEmail } from "@/lib/notifications/server";
 import { createRazorpayOrder } from "@/lib/payments/razorpay";
+import { statementText } from "./statement";
 import { behaviourFeatures, buildSchedule, todayIst, type StoredInstalment } from "./schedule";
 
 export class RepaymentError extends Error {
@@ -250,7 +251,7 @@ export async function runEarlyWarning(applicationId: string, { notifyHigh = true
 
 /**
  * The daily job (PRD §19): refresh instalment statuses, send "EMI due in 3
- * days" and "EMI missed" reminders, run the early-warning model, enforce report
+ * days" and "EMI missed" reminders and monthly statements, run the early-warning model, enforce report
  * retention and tidy expired sessions. Safe to run more than once a day.
  */
 export async function runDailyJob(trigger: "cron" | "admin" | "lazy") {
@@ -300,6 +301,42 @@ export async function runDailyJob(trigger: "cron" | "admin" | "lazy") {
         email: true,
       });
       if (sent) result.missed_reminders++;
+    }
+
+    // Monthly statements (in-app + email), once per loan for the previous IST month.
+    const statements = await sql<{
+      id: string; user_id: string; reference_no: string; month: string; paid_count: number; paid_amount: string;
+      outstanding: string; overdue_count: number; next_date: string | null; next_amount: string | null;
+    }>(
+      `with m as (select date_trunc('month', app.today_ist())::date as this_month)
+       select a.id, a.user_id, a.reference_no, to_char(m.this_month - 1, 'YYYY-MM') as month,
+              count(*) filter (where s.paid_at >= (m.this_month - interval '1 month') at time zone 'Asia/Kolkata'
+                                 and s.paid_at < m.this_month::timestamp at time zone 'Asia/Kolkata')::int as paid_count,
+              coalesce(sum(s.paid_amount) filter (where s.paid_at >= (m.this_month - interval '1 month') at time zone 'Asia/Kolkata'
+                                 and s.paid_at < m.this_month::timestamp at time zone 'Asia/Kolkata'), 0) as paid_amount,
+              coalesce(sum(s.principal) filter (where s.status <> 'paid'), 0) as outstanding,
+              count(*) filter (where s.status = 'overdue')::int as overdue_count,
+              (array_agg(s.due_date::text order by s.month_no) filter (where s.status <> 'paid'))[1] as next_date,
+              (array_agg((s.emi - s.paid_amount)::text order by s.month_no) filter (where s.status <> 'paid'))[1] as next_amount
+         from public.loan_applications a cross join m
+         join public.repayment_schedules s on s.application_id = a.id
+        where a.status in ('active', 'closed') and a.disbursed_at < m.this_month::timestamp at time zone 'Asia/Kolkata'
+          and (a.status = 'active' or a.updated_at >= (m.this_month - interval '1 month') at time zone 'Asia/Kolkata')
+        group by a.id, a.user_id, a.reference_no, m.this_month`,
+    );
+    result.statements = 0;
+    for (const st of statements) {
+      const text = statementText({
+        referenceNo: st.reference_no,
+        month: st.month,
+        paidCount: st.paid_count,
+        paidAmount: Number(st.paid_amount),
+        outstanding: Number(st.outstanding),
+        overdueCount: st.overdue_count,
+        nextDue: st.next_date ? { date: st.next_date, amount: Number(st.next_amount) } : null,
+      });
+      const sent = await notify(st.user_id, { type: "statement.monthly", ...text, link: `/repayments/${st.id}`, dedupeKey: `statement:${st.id}:${st.month}`, email: true });
+      if (sent) result.statements++;
     }
 
     const active = await sql<{ id: string }>("select id from public.loan_applications where status = 'active'");

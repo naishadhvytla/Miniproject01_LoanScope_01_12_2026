@@ -122,7 +122,7 @@ sequenceDiagram
   W->>DB: schedule rows (reducing balance) → active
   C->>W: Pay EMI (Razorpay test or built-in test provider)
   W->>DB: verify signature, apply once (idempotent), mark paid, close when all paid
-  Note over W,DB: Daily job: statuses, reminders (deduplicated), early warnings, clean-up
+  Note over W,DB: Daily job: statuses, reminders and monthly statements (deduplicated), early warnings, clean-up
 ```
 
 ## Assistant
@@ -154,4 +154,5 @@ sequenceDiagram
 - **PWA**: `app/manifest.ts` and `public/sw.js`. Personal pages and API responses are never cached. Calculators, static assets and an offline page are.
 - **Health**: `/api/health` (liveness, used by Voroa before a deploy goes live) and `/api/health?deep=1` (database readiness).
 - **Bureau adapters** (`lib/bureau/providers.ts`): `ManualUploadProvider` is live. CIBIL, Experian, Equifax, CRIF and Account Aggregator are stubs behind `BUREAU_DIRECT_PULL`, which need commercial agreements.
+- **Extras**: watermarked sample loan agreement + Key Fact Statement PDF for approved loans (`pdf-lib`), monthly statements by the daily job, referral links (`/r/<code>`).
 - **Deploy**: `voroa.yaml` (database + web service, pre-deploy migrations, health check). Daily job via `.github/workflows/daily-job.yml`.
