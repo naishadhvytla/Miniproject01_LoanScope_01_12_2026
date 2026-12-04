@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { sql, sqlOne } from "@/lib/db";
 import type { Profile } from "@/lib/db/types";
+import { writeAudit } from "@/lib/audit";
 import { REFERRAL_CODE, REFERRAL_COOKIE } from "@/lib/referrals";
+import { isBootstrapAdmin } from "./admin-emails";
 
 export const SESSION_COOKIE = "ls_session";
 const SESSION_DAYS = 30;
@@ -29,6 +31,11 @@ export async function createSession(user: { id: string; email: string; fullName?
      returning (xmax = 0) as inserted`,
     [user.id, user.email, user.fullName ?? ""],
   );
+  // The owner's first admin (ADMIN_EMAILS on the server): no terminal needed.
+  if (isBootstrapAdmin(user.email)) {
+    const promoted = await sqlOne<{ id: string }>("update public.profiles set role = 'admin' where id = $1 and role <> 'admin' returning id", [user.id]);
+    if (promoted) await writeAudit({ actorId: user.id, action: "profile.role_changed", entity: "profile", entityId: user.id, diff: { to: "admin", via: "ADMIN_EMAILS" } });
+  }
   const jar = await cookies();
   // A new account that arrived through someone's referral link (/r/<code>).
   const ref = jar.get(REFERRAL_COOKIE)?.value;

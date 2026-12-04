@@ -92,6 +92,7 @@ On the web service's **Environment** tab, add these. Values marked *blueprint* a
 | `LLM_MODEL` | default model, e.g. `claude-haiku-5-5`; any chat model the key can use works, and admins can change it later in **Admin → AI models** |
 | `LLM_FALLBACK_MODELS` | optional backups tried in order when a model fails, e.g. `gpt-6.2-sol-ultrafast,claude-sonnet-5-5` |
 | `NEXT_PUBLIC_GOOGLE_LOGIN` | `off` (or `on` after step 3.5) |
+| `ADMIN_EMAILS` | optional: your email; that account becomes admin when it signs in (no terminal needed for step 6). Remove it once you are admin |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional, Razorpay **test mode** keys. Leave empty to use the built-in test payment screen |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional, email copies of notifications |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional, phone/desktop push notifications. Create the pair on your computer with `npx web-push generate-vapid-keys`; subject e.g. `mailto:you@example.com` |
@@ -105,6 +106,8 @@ Start a deploy (or push to `main`). The build takes a few minutes. Before the ne
 Open the site, choose **Create an account**, confirm the email, and sign in.
 
 ### Step 6: Make yourself admin
+
+Easiest: set `ADMIN_EMAILS` to your email (step 4), sign up and confirm the email, and you are admin on sign-in. Or from a terminal:
 
 On your computer, inside this repository (after `npm ci`), put the database's Connect-tab URL in `.env.local` as `DATABASE_URL=...` and run:
 

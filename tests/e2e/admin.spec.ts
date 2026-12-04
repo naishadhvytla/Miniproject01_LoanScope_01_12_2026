@@ -217,3 +217,14 @@ test("customers and officers cannot change AI settings", async ({ page }) => {
   expect((await page.request.patch("/api/admin/ai", { data: { defaultModel: "gpt-6.2-sol" } })).status()).toBe(403);
   expect((await page.request.post("/api/admin/ai/test", { data: { model: "gpt-6.2-sol" } })).status()).toBe(403);
 });
+
+test("ADMIN_EMAILS makes the owner's account admin when it signs in", async ({ page }) => {
+  const email = "bootstrap-admin.e2e@example.test";
+  const id = await createConfirmedUser(email, { fullName: "Owner Bootstrap" });
+  await signIn(page, email, "/login?next=/admin", /\/admin$/);
+  await expect(page.getByRole("link", { name: "AI models" })).toBeVisible();
+  const [row] = await db<{ role: string }>("select role from public.profiles where id = $1", [id]);
+  expect(row?.role).toBe("admin");
+  const audit = await db<{ diff: { via?: string } }>("select diff from public.audit_logs where entity_id = $1 and action = 'profile.role_changed'", [id]);
+  expect(audit.some((a) => a.diff.via === "ADMIN_EMAILS")).toBe(true);
+});

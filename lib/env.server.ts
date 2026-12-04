@@ -28,6 +28,8 @@ const serverSchema = z.object({
   RAZORPAY_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),
   RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().optional()),
+  /** Emails made admin when they sign in (first admin without a terminal). */
+  ADMIN_EMAILS: z.preprocess(emptyToUndefined, z.string().optional()),
   CRON_SECRET: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
   /** Web push (optional): create a key pair with `npx web-push generate-vapid-keys`. */
   VAPID_PRIVATE_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
