@@ -18,6 +18,8 @@ const serverSchema = z.object({
   /** Any model on the gateway, e.g. claude-haiku-5-5, claude-sonnet-5-5, gpt-6.1-sol. */
   LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   LLM_MODEL: z.string().default("claude-haiku-5-5"),
+  /** Comma-separated backup models, tried in order when the chosen one fails (Admin → AI models can override). */
+  LLM_FALLBACK_MODELS: z.preprocess(emptyToUndefined, z.string().optional()),
   LLM_BASE_URL: z.preprocess(emptyToUndefined, z.url().optional()),
   /** auto (default), anthropic or openai. */
   LLM_API_STYLE: z.preprocess(emptyToUndefined, z.enum(["auto", "anthropic", "openai"]).optional()),

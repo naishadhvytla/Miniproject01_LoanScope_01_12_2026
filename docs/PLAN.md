@@ -62,7 +62,7 @@ This replaces the Supabase / Netlify / Hugging Face parts of §0.2 (kept above a
 - **Authorisation:** server-side ownership checks plus Postgres triggers as the backstop (Supabase RLS is gone). Own session table + httpOnly cookie.
 - **ML in the web app:** models trained in Python are exported to JSON and run in Node (XGBoost + TreeSHAP, isotonic calibration, logistic regression, anomaly z-scores). The report reader is a TypeScript port of the Python pipeline (pdf.js), tested for parity. `training/` keeps the Python training code and the reference pipeline; the FastAPI service was removed.
 - **Report PDFs** are stored in Postgres (`report_files`, with consent, 180-day retention).
-- **LLM:** any model the key can use. `claude-*` goes through the Anthropic API and everything else through the OpenAI-compatible API (`LLM_API_STYLE` overrides), via `LLM_BASE_URL` (e.g. ScaleMax). The Haiku-only restriction was dropped.
+- **LLM:** any chat model the key can use (verified with ScaleMax: Claude Haiku/Sonnet/Opus, Fable, GPT-5.6/6.x, including streaming and tool calls). Through a gateway every model uses the OpenAI-compatible API; without one, `claude-*` uses the Anthropic API (`LLM_API_STYLE` overrides). **Admin → AI models** sets the default, a model per feature, backups and the assistant's model picker at runtime; `LLM_MODEL` and `LLM_FALLBACK_MODELS` are the starting defaults. Failing models fall back automatically.
 - **Knowledge base:** Postgres full-text search (weighted title + content) instead of embeddings. Free, no embedding model to host, good enough for a curated FAQ-sized corpus.
 - **Daily job:** Voroa cron needs a paid plan, so a GitHub Actions schedule calls `/api/jobs/daily`, with a lazy in-app fallback.
 

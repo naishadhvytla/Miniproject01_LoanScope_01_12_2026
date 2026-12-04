@@ -66,6 +66,7 @@ export async function aiReadReport(text: string): Promise<LlmExtraction | null> 
     system: EXTRACTION_SYSTEM,
     messages: [{ role: "user", content: `<report_text>\n${text.slice(0, MAX_REPORT_CHARS)}\n</report_text>\n\nExtract the report.` }],
     maxTokens: 8000,
+    purpose: "reports",
   });
   if (!reply) return null;
   const parsed = schema.safeParse(extractJson(reply));
@@ -77,5 +78,5 @@ Use only the facts given. Do not promise loan approval, do not give investment a
 
 export async function aiSummary(facts: string): Promise<string | null> {
   if (!llmConfigured()) return null;
-  return complete({ system: SUMMARY_SYSTEM, messages: [{ role: "user", content: `Facts:\n${facts}` }], maxTokens: 600 });
+  return complete({ system: SUMMARY_SYSTEM, messages: [{ role: "user", content: `Facts:\n${facts}` }], maxTokens: 600, purpose: "reports" });
 }

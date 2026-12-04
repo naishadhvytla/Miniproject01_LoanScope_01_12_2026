@@ -20,7 +20,7 @@ Everything runs on **Voroa**, with no other hosting:
 | Database (users, reports, PDFs, loans, knowledge base) | Voroa PostgreSQL |
 | Sign-up / sign-in / password reset emails | Voroa Auth (turned on per database) |
 | Daily job (EMI statuses, reminders, early warnings, clean-up) | GitHub Actions schedule calling `/api/jobs/daily` (Voroa cron needs a paid plan) |
-| AI (assistant, report summaries, tips) | Any model your `LLM_API_KEY` can use (`claude-*` via the Anthropic API, other models via the OpenAI-compatible API; works with gateways such as ScaleMax) |
+| AI (assistant, report summaries, tips, insights) | Any chat model your `LLM_API_KEY` can use: Claude, GPT, Fable and others, through a gateway such as ScaleMax or the provider's own API. Admins pick the model per feature, backups and the assistant's model picker in **Admin → AI models** |
 | Payments | Razorpay **test mode**, or a built-in test provider when no keys are set |
 
 There is no separate ML server (no Render, no Hugging Face): the models are exported to JSON and run inside the web app.
@@ -89,7 +89,8 @@ On the web service's **Environment** tab, add these. Values marked *blueprint* a
 | `CRON_SECRET` | *blueprint*, or any random string of 32+ characters |
 | `LLM_API_KEY` | your AI key (for example a ScaleMax key) |
 | `LLM_BASE_URL` | `https://api.scalemax.pro` for ScaleMax; empty for Anthropic or OpenAI directly |
-| `LLM_MODEL` | e.g. `claude-haiku-5-5`; any model the key can use works (`gpt-…` and others use the OpenAI-compatible API) |
+| `LLM_MODEL` | default model, e.g. `claude-haiku-5-5`; any chat model the key can use works, and admins can change it later in **Admin → AI models** |
+| `LLM_FALLBACK_MODELS` | optional backups tried in order when a model fails, e.g. `gpt-6.2-sol-ultrafast,claude-sonnet-5-5` |
 | `NEXT_PUBLIC_GOOGLE_LOGIN` | `off` (or `on` after step 3.5) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional, Razorpay **test mode** keys. Leave empty to use the built-in test payment screen |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional, email copies of notifications |
@@ -174,7 +175,7 @@ Fill in at least:
 | `APP_URL`, `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` |
 | `PAN_HASH_PEPPER` | any random string of 16+ characters |
 | `CRON_SECRET` | any random string of 16+ characters |
-| `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | optional; without a key the assistant says it is not configured |
+| `LLM_API_KEY`, `LLM_MODEL`, `LLM_FALLBACK_MODELS`, `LLM_BASE_URL` | optional; without a key the assistant says it is not configured |
 
 ### 4. Create the tables, products and knowledge base
 
@@ -237,6 +238,12 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, the build, and
 - **Knowledge base**: add a markdown file to `db/kb/` (loaded on the next migrate), or add documents in **Admin → Knowledge base**.
 - **Schema**: add a new numbered file to `db/migrations/` (never edit an applied one) and run `npm run db:migrate`.
 - **Models**: retrain in `training/` (see its README); the export writes `lib/ml/models/*.json`.
+- **AI models**: no code change or redeploy. In **Admin → AI models** an admin sees every chat model the key can use (read from the provider's model list) and can:
+  - set the **default model** and a **model per feature** (assistant, credit report reading and summaries, portfolio insights, repayment tips);
+  - set up to 3 **backup models**, tried in order when a model is down, overloaded or removed;
+  - tick the models **customers can pick in the assistant** (a model menu appears in the chat; the answer says which model replied);
+  - **Test** any model with one short prompt.
+  Changes apply within 30 seconds and are recorded in the audit log. `LLM_MODEL` and `LLM_FALLBACK_MODELS` are only the starting defaults. With a gateway such as ScaleMax every model is called through its OpenAI-compatible API, so Claude, GPT, Fable and other chat models all work with the same key, including streaming and tool calls.
 
 ## Security notes
 

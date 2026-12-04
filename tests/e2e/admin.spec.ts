@@ -167,3 +167,53 @@ test("admin: overview, products, knowledge base, models, audit log and users", a
   await page.goto("/admin/audit?action=loan_product");
   await expect(page.getByRole("cell", { name: "loan_product.updated" }).first()).toBeVisible();
 });
+
+test("admin: choose AI models per feature, backups and the assistant picker", async ({ page }) => {
+  await createConfirmedUser(ADMIN, { fullName: "Admin Test", role: "admin" });
+  await db("delete from public.app_settings where key = 'ai'");
+  await signIn(page, ADMIN, "/login?next=/admin/ai", /\/admin\/ai$/);
+  await expect(page.getByRole("heading", { name: "AI models", level: 1 })).toBeVisible();
+  // The e2e server runs without an AI key: the page says so but settings can still be saved.
+  await expect(page.getByText("No API key")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Default model" })).toHaveAttribute("placeholder", "claude-haiku-5-5");
+
+  // A bad model id is refused.
+  await page.getByRole("combobox", { name: "Default model" }).fill("rm -rf /");
+  await page.getByRole("button", { name: "Save AI settings" }).click();
+  await expect(page.getByText(/Model ids use letters, digits/)).toBeVisible();
+
+  await page.getByRole("combobox", { name: "Default model" }).fill("gpt-6.2-sol");
+  await page.getByLabel("Credit report reading and summaries").fill("claude-opus-5-5[1m]");
+  await page.getByLabel("Backup model 1").fill("claude-haiku-5-5");
+  await page.getByLabel("Assistant model choices").fill("claude-haiku-5-5, gpt-6.2-sol");
+  await page.getByRole("button", { name: "Save AI settings" }).click();
+  await expect(page.getByText("AI settings saved.")).toBeVisible();
+
+  const [row] = await db<{ value: Record<string, unknown> }>("select value from public.app_settings where key = 'ai'");
+  expect(row!.value).toMatchObject({
+    defaultModel: "gpt-6.2-sol",
+    purposeModels: { reports: "claude-opus-5-5[1m]", assistant: null },
+    fallbackModels: ["claude-haiku-5-5"],
+    assistantChoices: ["claude-haiku-5-5", "gpt-6.2-sol"],
+  });
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Default model" })).toHaveValue("gpt-6.2-sol");
+  await expect(page.getByLabel("Credit report reading and summaries")).toHaveValue("claude-opus-5-5[1m]");
+
+  // Testing a model needs the key.
+  expect((await page.request.post("/api/admin/ai/test", { data: { model: "gpt-6.2-sol" } })).status()).toBe(503);
+  // The change is audited, and only admins may make it.
+  await page.goto("/admin/audit?action=settings.ai");
+  await expect(page.getByRole("cell", { name: "settings.ai_updated" }).first()).toBeVisible();
+  expect((await page.request.get("/api/assistant/models")).ok()).toBe(true);
+  await db("delete from public.app_settings where key = 'ai'");
+});
+
+test("customers and officers cannot change AI settings", async ({ page }) => {
+  await createConfirmedUser(OFFICER, { fullName: "Officer Review", role: "loan_officer" });
+  await signIn(page, OFFICER, "/login?next=/admin", /\/admin$/);
+  await expect(page.getByRole("link", { name: "AI models" })).toHaveCount(0);
+  expect((await page.goto("/admin/ai"))!.status()).toBe(404);
+  expect((await page.request.patch("/api/admin/ai", { data: { defaultModel: "gpt-6.2-sol" } })).status()).toBe(403);
+  expect((await page.request.post("/api/admin/ai/test", { data: { model: "gpt-6.2-sol" } })).status()).toBe(403);
+});

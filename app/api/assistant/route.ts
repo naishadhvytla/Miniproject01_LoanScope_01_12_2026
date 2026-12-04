@@ -14,7 +14,7 @@ const REFUSAL = "Sorry, I can't help with that. Ask me about loans, EMIs or cred
 
 /**
  * Streaming chat (PRD §11) on any configured model. The response is
- * newline-delimited JSON events: {"t":"session"|"tool"|"text"|"sources"|"error","v":...}.
+ * newline-delimited JSON events: {"t":"session"|"model"|"tool"|"text"|"sources"|"error","v":...}.
  */
 export async function POST(request: NextRequest) {
   if (!llmConfigured()) return NextResponse.json({ error: "The assistant is not configured yet." }, { status: 503 });
@@ -56,6 +56,8 @@ export async function POST(request: NextRequest) {
           system: systemPrompt(parsed.data.language, context, knowledge, Boolean(user)),
           messages,
           maxTokens: 1024,
+          purpose: "assistant",
+          requestedModel: parsed.data.model ?? null,
           tools: toolsFor(Boolean(user)),
           execute: (name, input) => runTool(name, input, ctx),
         })) {
@@ -65,6 +67,8 @@ export async function POST(request: NextRequest) {
           } else if (event.type === "tool") {
             toolsUsed.push(event.name);
             send("tool", event.name);
+          } else if (event.type === "model") {
+            send("model", event.model);
           } else if (event.type === "refusal") {
             reply += `\n\n${REFUSAL}`;
             send("text", `\n\n${REFUSAL}`);

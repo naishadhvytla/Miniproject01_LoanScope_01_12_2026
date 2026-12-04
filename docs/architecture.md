@@ -16,7 +16,7 @@ flowchart LR
       API[API routes /api/*]
       RP["Report reader: pdf.js → parsers → features → verification → tamper checks"]
       ML["Models in Node: XGBoost + TreeSHAP, calibration, counterfactuals, early warning"]
-      AI["LLM client: Anthropic or OpenAI-compatible, tool loop"]
+      AI["LLM client: any chat model, per-feature model, backups, tool loop"]
       KB[Knowledge-base search: Postgres full-text]
     end
     PG[(PostgreSQL: data, report PDFs, sessions, audit log, KB)]
@@ -45,7 +45,7 @@ Key choices:
 - **Authorisation**: every query runs on the server with explicit ownership checks (`user_id = $session`). Staff routes check the role on every request. Postgres triggers are the backstop for business rules (below), so a bug in the app cannot approve an ineligible loan or rewrite an EMI.
 - **Models**: trained in Python (`training/`), exported to JSON (`lib/ml/models/`) and run in TypeScript. Parity tests check that Node and Python give the same outputs.
 - **Report files**: stored as `bytea` in Postgres (no object storage needed), kept only with the customer's consent, and deleted after 180 days.
-- **AI**: `lib/ai/llm.ts` picks the Anthropic API for `claude-*` models and the OpenAI-compatible API for anything else (or as forced by `LLM_API_STYLE`), with streaming and tool calls in both. Report text and user data go into prompts inside tagged blocks marked as data, never instructions.
+- **AI**: any chat model the key can use. `lib/ai/models.ts` reads the key's model list (`GET /v1/models`, cached 10 minutes) with each model's capabilities. Admins choose a default model, a model per feature (assistant, report reading, insights, repayment tips), up to 5 backups and the models customers may pick in the assistant (**Admin → AI models**, stored in `app_settings`). `lib/ai/llm.ts` calls every model through the gateway's OpenAI-compatible API (the Anthropic Messages API for models listed as Anthropic-only, or for `claude-*` without a gateway; `LLM_API_STYLE` forces one), with streaming and tool calls. A busy model is retried once, then the next model in the chain answers; models without tools answer without them, and reasoning models get `max_completion_tokens`. Report text and user data go into prompts inside tagged blocks marked as data, never instructions.
 
 ## Data model (main tables)
 
@@ -145,6 +145,7 @@ sequenceDiagram
 | Products | admin | Description, visibility and eligibility rules (validated JSON); updates the site and the knowledge base |
 | Knowledge base | admin | Documents and section counts; add markdown, text or PDF; delete added documents |
 | Models | admin | Test metrics, fairness audit by gender and age group, PSI drift (last 30 days vs before), prediction histogram, versions in use |
+| AI models | admin | Chat models the key can use; default model, model per feature, backups, assistant model picker; test any model; changes audited |
 | Audit log | admin | Filter by entity, action and actor; paged |
 | Users | admin | Change roles (not your own; at least one admin remains; sessions revoked on change) |
 

@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils";
 import type { AskDetail } from "./ask";
 
 type Source = { n: number; title: string; url: string | null };
-type Msg = { role: "user" | "assistant"; content: string; sources?: Source[] };
+type Msg = { role: "user" | "assistant"; content: string; sources?: Source[]; model?: string };
+type ModelChoice = { id: string; name: string; family: string };
+const MODEL_KEY = "loanscope.assistant.model";
 type Lang = "en" | "hi" | "te";
 type Saved = { id: string; title: string; updated_at: string };
 
@@ -48,7 +50,37 @@ export function AssistantChat({ compact = false, ask = null }: { compact?: boole
   const [saved, setSaved] = useState<Saved[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [choices, setChoices] = useState<ModelChoice[]>([]);
+  const [model, setModel] = useState<string>("");
   const endRef = useRef<HTMLDivElement>(null);
+  const modelName = (id: string | undefined) => (id ? (choices.find((c) => c.id === id)?.name ?? id) : undefined);
+
+  // Models an admin lets customers pick (Admin → AI models). No picker when there is only one.
+  useEffect(() => {
+    fetch("/api/assistant/models", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { defaultModel: ModelChoice | null; choices: ModelChoice[] }) => {
+        const list = d.choices ?? [];
+        setChoices(list.length ? list : d.defaultModel ? [d.defaultModel] : []);
+        let saved = "";
+        try {
+          saved = localStorage.getItem(MODEL_KEY) ?? "";
+        } catch {
+          // Storage blocked: use the default.
+        }
+        setModel(list.some((c) => c.id === saved) ? saved : (d.defaultModel?.id ?? ""));
+      })
+      .catch(() => {});
+  }, []);
+
+  function pickModel(id: string) {
+    setModel(id);
+    try {
+      localStorage.setItem(MODEL_KEY, id);
+    } catch {
+      // Storage blocked: the choice lasts for this page only.
+    }
+  }
 
   const loadSaved = useCallback(async () => {
     const res = await fetch("/api/assistant/sessions", { cache: "no-store" }).catch(() => null);
@@ -89,12 +121,13 @@ export function AssistantChat({ compact = false, ask = null }: { compact?: boole
     setNotice(null);
     let reply = "";
     let sources: Source[] | undefined;
-    const show = () => setMessages([...history, { role: "assistant", content: reply, sources }]);
+    let answeredBy: string | undefined;
+    const show = () => setMessages([...history, { role: "assistant", content: reply, sources, model: answeredBy }]);
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: history.filter((m) => m.content).map(({ role, content }) => ({ role, content })), language, sessionId: sessionId ?? undefined }),
+        body: JSON.stringify({ messages: history.filter((m) => m.content).map(({ role, content }) => ({ role, content })), language, sessionId: sessionId ?? undefined, model: choices.length > 1 && model ? model : undefined }),
       });
       if (!res.ok || !res.body) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -113,6 +146,7 @@ export function AssistantChat({ compact = false, ask = null }: { compact?: boole
           if (!line.trim()) continue;
           const ev = JSON.parse(line) as { t: string; v: unknown };
           if (ev.t === "session") setSessionId(ev.v as string);
+          else if (ev.t === "model") answeredBy = ev.v as string;
           else if (ev.t === "tool") setStatus(TOOL_LABELS[ev.v as string] ?? "Working…");
           else if (ev.t === "text") {
             setStatus(null);
@@ -192,6 +226,32 @@ export function AssistantChat({ compact = false, ask = null }: { compact?: boole
             <option value="hi">हिन्दी</option>
             <option value="te">తెలుగు</option>
           </Select>
+          {choices.length > 1 && (
+            <>
+              <label htmlFor={compact ? "widget-model" : "assistant-model"} className="sr-only">
+                AI model
+              </label>
+              <Select
+                id={compact ? "widget-model" : "assistant-model"}
+                value={model}
+                onChange={(e) => pickModel(e.target.value)}
+                disabled={busy}
+                className={cn("h-9 w-auto py-0 text-sm", compact && "max-w-[9.5rem]")}
+              >
+                {[...new Set(choices.map((c) => c.family))].map((family) => (
+                  <optgroup key={family} label={family}>
+                    {choices
+                      .filter((c) => c.family === family)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </Select>
+            </>
+          )}
           {signedIn && (
             <Button variant="ghost" size="sm" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory} aria-label="Past conversations">
               <History aria-hidden="true" />
@@ -255,6 +315,9 @@ export function AssistantChat({ compact = false, ask = null }: { compact?: boole
                 <span className="sr-only">{m.role === "user" ? "You: " : "Assistant: "}</span>
                 {m.content || (busy && i === messages.length - 1 ? (status ?? "Thinking…") : "")}
               </p>
+              {m.role === "assistant" && m.model && m.content && choices.length > 1 && (
+                <p className="mt-1 text-xs text-muted-foreground">Answered by {modelName(m.model)}</p>
+              )}
               {m.sources && m.sources.length > 0 && (
                 <div className="mt-2 border-t border-line pt-2 text-xs">
                   <p className="font-medium">Sources</p>

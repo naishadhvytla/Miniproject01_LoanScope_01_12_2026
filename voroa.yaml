@@ -31,8 +31,11 @@ services:
         generateValue: true
       - key: CRON_SECRET
         generateValue: true
+      # Default AI models; admins can change them any time in Admin -> AI models.
       - key: LLM_MODEL
         value: claude-haiku-5-5
+      - key: LLM_FALLBACK_MODELS
+        value: gpt-6.2-sol-ultrafast,claude-sonnet-5-5
       - key: LLM_BASE_URL
         value: https://api.scalemax.pro
       - key: NEXT_PUBLIC_GOOGLE_LOGIN

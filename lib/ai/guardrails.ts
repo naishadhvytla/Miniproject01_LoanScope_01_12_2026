@@ -10,6 +10,8 @@ export const chatSchema = z.object({
   language: z.enum(["en", "hi", "te"]).default("en"),
   /** Saved conversation to add to (signed-in users). */
   sessionId: z.uuid().optional(),
+  /** A model from the assistant's picker; ignored unless an admin allowed it. */
+  model: z.string().trim().max(100).optional(),
 });
 
 /** Mask things that look like PAN, Aadhaar, card or phone numbers before they reach the model or logs. */
