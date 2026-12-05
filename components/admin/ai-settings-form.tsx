@@ -105,7 +105,7 @@ export function AiSettingsForm({ settings, models, purposes, envModel, envFallba
   );
 
   return (
-    <div className="grid gap-10">
+    <div className="grid grid-cols-1 gap-10">
       <datalist id="ai-model-list">
         {models.map((m) => (
           <option key={m.id} value={m.id}>

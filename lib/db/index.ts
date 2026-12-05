@@ -25,15 +25,31 @@ export function pool(): pg.Pool {
       connectionString: env.DATABASE_URL.replace(/[?&]sslmode=[^&]*/, ""),
       ssl: mode === "off" ? undefined : { rejectUnauthorized: mode === "verify" },
       max: Number(process.env.DATABASE_POOL_MAX ?? 5),
-      idleTimeoutMillis: 30_000,
+      // Opening a TLS connection to a hosted database takes several round-trips;
+      // keep idle connections for 10 minutes so the next visitor does not pay for it.
+      idleTimeoutMillis: 10 * 60_000,
+      keepAlive: true,
+      connectionTimeoutMillis: 15_000,
     });
+    // A dropped idle connection (database restart, network blip) must not crash the server.
+    globalForPg.loanscopePool.on("error", (err) => console.error("db_pool_error", err.message));
   }
   return globalForPg.loanscopePool;
 }
 
+// DB_SLOW_MS=200 logs queries slower than 200 ms (the SQL text only, never the values).
+// DB_TRACE=1 logs every query with its time (local profiling only).
+const slowMs = Number(process.env.DB_SLOW_MS ?? 0);
+const trace = process.env.DB_TRACE === "1";
+
 /** Run one parameterised query and return its rows. Never interpolate values into SQL. */
 export async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
+  const started = slowMs || trace ? performance.now() : 0;
   const res = await pool().query(text, params as never[]);
+  if (slowMs || trace) {
+    const ms = performance.now() - started;
+    if (trace || ms >= slowMs) console.warn(trace ? "db_query" : "db_slow_query", { ms: Math.round(ms * 10) / 10, sql: text.replace(/\s+/g, " ").slice(0, 160) });
+  }
   return res.rows as T[];
 }
 

@@ -26,16 +26,21 @@ type ValidReport = { id: string; credit_score: number | null; expires_at: string
 
 /** Everything the eligibility engine reads for one user. */
 export async function loadApplicantContext(userId: string) {
-  const profile = await sqlOne<Profile>("select * from public.profiles where id = $1", [userId]);
-  const report = await sqlOne<ValidReport>(
-    `select id, credit_score, expires_at, report_date, bureau from public.credit_reports
-      where user_id = $1 and status = 'analysed' and expires_at > now()
-      order by report_date desc, created_at desc limit 1`,
-    [userId],
-  );
-  const detail = report
-    ? await sqlOne<{ derived_features: Record<string, number | boolean | null> }>("select derived_features from public.credit_report_data where report_id = $1", [report.id])
+  // Profile and latest valid report (with its features) in parallel: one round-trip each.
+  const [profile, reportRow] = await Promise.all([
+    sqlOne<Profile>("select * from public.profiles where id = $1", [userId]),
+    sqlOne<ValidReport & { derived_features: Record<string, number | boolean | null> | null }>(
+      `select r.id, r.credit_score, r.expires_at, r.report_date, r.bureau, d.derived_features
+         from public.credit_reports r left join public.credit_report_data d on d.report_id = r.id
+        where r.user_id = $1 and r.status = 'analysed' and r.expires_at > now()
+        order by r.report_date desc, r.created_at desc limit 1`,
+      [userId],
+    ),
+  ]);
+  const report: ValidReport | null = reportRow
+    ? { id: reportRow.id, credit_score: reportRow.credit_score, expires_at: reportRow.expires_at, report_date: reportRow.report_date, bureau: reportRow.bureau }
     : null;
+  const detail = reportRow?.derived_features ? { derived_features: reportRow.derived_features } : null;
 
   const locks: LockReason[] = [];
   if (!profile || profile.completeness < 100) {

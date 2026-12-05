@@ -74,30 +74,34 @@ export async function createSession(user: { id: string; email: string; fullName?
   });
 }
 
-/** The current session id and user, or null. Cached per request. */
-export const getSession = cache(async () => {
+/**
+ * The current session and the signed-in user's profile, in one query (each
+ * database round-trip adds latency on a hosted database). Cached per request.
+ */
+const loadSession = cache(async (): Promise<{ sessionId: string; userId: string; profile: Profile } | null> => {
   const raw = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!raw || !/^[0-9a-f-]{36}\.[A-Za-z0-9_-]{20,}$/.test(raw)) return null;
   const [id, secret] = raw.split(".") as [string, string];
-  const row = await sqlOne<{ id: string; user_id: string; last_active_at: Date }>(
-    `select id, user_id, last_active_at from public.sessions
-     where id = $1 and secret_hash = $2 and revoked_at is null and expires_at > now()`,
+  const row = await sqlOne<{ id: string; user_id: string; stale: boolean; profile: Profile }>(
+    `select s.id, s.user_id, s.last_active_at < now() - interval '5 minutes' as stale, to_jsonb(p) as profile
+       from public.sessions s join public.profiles p on p.id = s.user_id
+      where s.id = $1 and s.secret_hash = $2 and s.revoked_at is null and s.expires_at > now()`,
     [id, hash(secret)],
   );
   if (!row) return null;
-  // Touch at most every 5 minutes.
-  if (Date.now() - new Date(row.last_active_at).getTime() > 5 * 60_000) {
-    await sql("update public.sessions set last_active_at = now() where id = $1", [row.id]);
-  }
-  return { sessionId: row.id, userId: row.user_id };
+  // Touch at most every 5 minutes, without making the page wait for it.
+  if (row.stale) sql("update public.sessions set last_active_at = now() where id = $1", [row.id]).catch(() => {});
+  return { sessionId: row.id, userId: row.user_id, profile: row.profile };
+});
+
+/** The current session id and user, or null. */
+export const getSession = cache(async () => {
+  const s = await loadSession();
+  return s ? { sessionId: s.sessionId, userId: s.userId } : null;
 });
 
 /** The signed-in user's profile, or null. */
-export const getMyProfile = cache(async (): Promise<Profile | null> => {
-  const session = await getSession();
-  if (!session) return null;
-  return sqlOne<Profile>("select * from public.profiles where id = $1", [session.userId]);
-});
+export const getMyProfile = cache(async (): Promise<Profile | null> => (await loadSession())?.profile ?? null);
 
 /** Kept for existing callers: the signed-in user ({ id, email }) or null. */
 export const getCurrentUser = cache(async () => {

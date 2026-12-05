@@ -8,7 +8,7 @@ import { Container } from "./container";
 export const DISCLAIMER_GUIDANCE =
   "LoanScope provides indicative eligibility and guidance using AI models. It is not a bank or an RBI-registered NBFC. Final loan sanction is subject to lender policies.";
 export const DISCLAIMER_REPORT =
-  "Your credit report is used only to assess eligibility and is stored encrypted. You can delete it anytime.";
+  "Your credit report is used only to assess eligibility, kept privately (never shared with lenders) and deleted after 180 days. You can delete it anytime.";
 
 export async function SiteFooter() {
   const catalogue = await getCatalogue();

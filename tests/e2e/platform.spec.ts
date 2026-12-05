@@ -79,3 +79,14 @@ test("push notifications: a device can opt in and out", async ({ page, context, 
   // Headless Chromium reports notification permission as denied, so either state is shown.
   await expect(page.getByText(/Get EMI reminders and decisions on this device|Notifications are blocked for this site/)).toBeVisible();
 });
+
+test("the footer's privacy and terms pages exist", async ({ page }) => {
+  for (const [path, heading] of [["/privacy", "Privacy and consent"], ["/terms", "Terms of use"]] as const) {
+    const res = await page.goto(path);
+    expect(res?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+  }
+  await expect(page.getByText("Never stored; used once in memory to open the file")).toHaveCount(0);
+  await page.goto("/privacy");
+  await expect(page.getByText("Never stored; used once in memory to open the file")).toBeVisible();
+});

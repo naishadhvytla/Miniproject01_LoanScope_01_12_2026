@@ -18,7 +18,7 @@ export default async function KnowledgeAdminPage() {
   );
   const totalChunks = docs.reduce((s, d) => s + d.chunks, 0);
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div>
         <h1 className="text-2xl font-semibold">Knowledge base</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

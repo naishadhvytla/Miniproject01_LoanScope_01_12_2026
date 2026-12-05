@@ -47,8 +47,8 @@ const safeguards = [
   },
   {
     icon: LockKeyhole,
-    title: "Private, encrypted storage",
-    body: "Reports sit in private storage and open only through short-lived links.",
+    title: "Private by default",
+    body: "Reports stay in LoanScope's own database, are seen only by you and the officer checking them, and are deleted after 180 days.",
   },
   {
     icon: Trash2,

@@ -25,7 +25,7 @@ export default async function AiModelsPage() {
   }));
 
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <div>
         <h1 className="text-2xl font-semibold">AI models</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">

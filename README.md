@@ -131,6 +131,8 @@ In the Razorpay dashboard (test mode) → Webhooks, add `https://<your site>/api
 
 ### Free plan notes
 
+- **Speed:** keep the web service and the database in the **same region** (Mumbai). Every page makes several database queries, and each one crosses the network; across regions a page can take 1 to 2 seconds instead of about 0.1 s. To find slow queries, set `DB_SLOW_MS=200` on the service and read its logs.
+
 - A free web service **sleeps after 15 minutes** without visits; the first visit after that takes a little longer.
 - A free database with no queries for 7 days is **paused**, and Voroa Auth pauses with it. The daily job keeps it active.
 - Free databases are **not backed up**. Uploaded report PDFs are stored in the database (only with the customer's consent) and deleted after 180 days.

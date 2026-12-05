@@ -20,7 +20,7 @@ export default async function ModelsPage() {
   const max = Math.max(1, ...stats.counts);
 
   return (
-    <div className="grid gap-10">
+    <div className="grid grid-cols-1 gap-10">
       <div>
         <h1 className="text-2xl font-semibold">Models</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
@@ -124,7 +124,7 @@ export default async function ModelsPage() {
         </div>
       </section>
 
-      <section aria-labelledby="dist" className="grid gap-6 lg:grid-cols-2">
+      <section aria-labelledby="dist" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h2 id="dist" className="text-lg font-semibold">Approval probability in production</h2>
           {stats.total === 0 ? (

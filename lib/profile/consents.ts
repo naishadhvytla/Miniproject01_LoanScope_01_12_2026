@@ -3,7 +3,7 @@
  * `consents`; the latest row per type is the current state. Bump the version
  * whenever the wording changes so we know what each person agreed to.
  */
-export const CONSENT_VERSION = "2026-12-v1";
+export const CONSENT_VERSION = "2026-12-v2";
 
 export const consentTypes = ["data_processing", "ai_processing", "report_storage", "marketing"] as const;
 export type ConsentType = (typeof consentTypes)[number];
@@ -21,7 +21,7 @@ export const consentCopy: Record<ConsentType, { title: string; body: string; req
   },
   report_storage: {
     title: "Store my credit reports",
-    body: "Keep uploaded reports in encrypted private storage for up to 180 days. Withdrawing this deletes every stored report and its analysis.",
+    body: "Keep uploaded reports in LoanScope's private database for up to 180 days, so an officer can check them. Withdrawing this deletes every stored report and its analysis.",
     requiredFor: "Needed to upload a report",
   },
   marketing: {

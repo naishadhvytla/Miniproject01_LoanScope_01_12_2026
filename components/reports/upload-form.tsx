@@ -145,7 +145,7 @@ export function UploadForm() {
           "Upload and analyse"
         )}
       </Button>
-      <p className="text-xs text-muted-foreground">Your report is stored encrypted in private storage and is never shared with lenders.</p>
+      <p className="text-xs text-muted-foreground">Your report is kept privately for up to 180 days and is never shared with lenders.</p>
     </form>
   );
 }
