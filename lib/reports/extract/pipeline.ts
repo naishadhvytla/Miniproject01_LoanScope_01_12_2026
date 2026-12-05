@@ -50,6 +50,14 @@ export async function runPipeline(data: Uint8Array, opts: PipelineOptions): Prom
     field_confidence: {}, insights: {}, parser_version: PARSER_VERSION, error: code,
   });
 
+  // A PDF that has a scan, or a layout the readers do not know, goes to an
+  // officer (who sees the PDF and can enter the figures) instead of being refused.
+  const forReview = (code: string, message: string): ExtractionResult => ({
+    ...rejected(code, message),
+    status: "needs_review",
+    flags: [{ code, severity: "warning", message }],
+  });
+
   let text;
   try {
     text = await extractText(data, opts.password);
@@ -63,7 +71,7 @@ export async function runPipeline(data: Uint8Array, opts: PipelineOptions): Prom
     throw err;
   }
   if (text.lines.length < 5) {
-    return rejected("no_text_layer", "This PDF has no readable text (it may be a scan or photo). Download the PDF from the bureau's website and upload that.");
+    return forReview("no_text_layer", "This PDF has no readable text (it may be a scan). A LoanScope officer will read it and enter the details.");
   }
 
   const fullText = text.lines.join("\n");
@@ -76,7 +84,7 @@ export async function runPipeline(data: Uint8Array, opts: PipelineOptions): Prom
   report.source = detectSource(fullText, report.bureau ?? null);
 
   if (!report.bureau && report.credit_score == null && !report.accounts.length) {
-    return rejected("not_a_credit_report", "This does not look like a credit report from CIBIL, Experian, Equifax or CRIF.");
+    return forReview("unrecognised_layout", "We could not read this report automatically. A LoanScope officer will check it and enter the details.");
   }
 
   const features = deriveFeatures(report);

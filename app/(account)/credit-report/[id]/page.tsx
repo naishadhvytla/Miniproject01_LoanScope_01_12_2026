@@ -34,9 +34,10 @@ export default async function ReportPage({ params }: Props) {
   if (!detail) notFound();
   const { report, features, insights, accounts, enquiries } = detail;
   const remaining = daysLeft(report.expires_at);
-  const usable = report.status === "analysed" || report.status === "needs_review";
+  // A report the reader could not handle has no figures until an officer enters them.
+  const usable = (report.status === "analysed" || report.status === "needs_review") && Object.keys(features).length > 0;
   // Background reading normally finishes in seconds, at most a few minutes.
-  const stalled = Date.now() - new Date(report.created_at).getTime() > STALLED_MS;
+  const stalled = Date.now() - new Date(report.updated_at).getTime() > STALLED_MS;
 
   return (
     <Container className="py-10 md:py-12">
@@ -58,7 +59,7 @@ export default async function ReportPage({ params }: Props) {
         {(report.status === "processing" || report.status === "uploaded") && !stalled && (
           <Alert tone="info" title="Reading your report…">
             <p>We are reading and checking your report. This page updates by itself.</p>
-            <ProcessingRefresh startedAt={String(report.created_at)} />
+            <ProcessingRefresh startedAt={String(report.updated_at)} />
           </Alert>
         )}
         {(report.status === "processing" || report.status === "uploaded") && stalled && (

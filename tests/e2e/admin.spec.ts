@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createConfirmedUser, db, signIn } from "./support/local";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { ASHA, signInAsCustomer, uploadReport } from "./support/reports";
 
 // Milestone 10: the admin and loan-officer portal.
@@ -248,5 +249,89 @@ test("the header links staff to the admin area, and customers do not see it", as
   await signIn(customer, CUSTOMER, "/login?next=/dashboard", /\/dashboard$/);
   await expect(customer.getByRole("banner").getByRole("link", { name: "My account" })).toBeVisible();
   await expect(customer.getByRole("banner").getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+  await ctx.close();
+});
+
+/** A PDF with text that is not in any layout the reader knows. */
+async function unknownLayoutPdf(): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  ["Consumer Credit Information Report (new layout 2027)", "Member: Asha Rao", "Score band: 760", "Facility list follows on the next page",
+    "Facility 1  Housing finance  Outstanding 3,20,000", "Facility 2  Card  Outstanding 12,000", "End of document"].forEach((line, i) =>
+    page.drawText(line, { x: 50, y: 780 - i * 22, size: 12, font }),
+  );
+  return Buffer.from(await doc.save());
+}
+
+test("a report the reader cannot handle goes to an officer, who enters the figures and accepts it", async ({ page, browser }) => {
+  await signInAsCustomer(page, CUSTOMER);
+  await page.goto("/credit-report/upload");
+  await page.getByLabel("Credit report file").setInputFiles({ name: "new-layout.pdf", mimeType: "application/pdf", buffer: await unknownLayoutPdf() });
+  await page.getByRole("button", { name: "Upload and analyse" }).click();
+  await expect(page).toHaveURL(/\/credit-report\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.getByText("A LoanScope officer is reviewing this report")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/could not read this report automatically/).first()).toBeVisible();
+  const reportId = page.url().split("/").pop()!;
+  expect((await db<{ n: number }>("select count(*)::int as n from public.report_files where report_id = $1", [reportId]))[0]?.n).toBe(1);
+
+  await createConfirmedUser(OFFICER, { fullName: "Officer Review", role: "loan_officer" });
+  const ctx = await browser.newContext();
+  const officer = await ctx.newPage();
+  await signIn(officer, OFFICER, "/login?next=/admin/reports", /\/admin\/reports$/);
+  await officer.goto("/admin/reports?show=all&q=" + encodeURIComponent(CUSTOMER));
+  await expect(officer.getByRole("cell", { name: /In review/ }).first()).toBeVisible();
+  await officer.goto(`/admin/reports/${reportId}`);
+  await expect(officer.getByRole("group", { name: "Key figures from the PDF" })).toBeVisible();
+
+  // Accepting without the figures is refused.
+  const bare = await officer.request.post(`/api/admin/reports/${reportId}/review`, { data: { action: "accept", report_date: new Date().toISOString().slice(0, 10), notes: "Checked the PDF." } });
+  expect(bare.status()).toBe(400);
+  expect((await bare.json()).error).toMatch(/enter its key figures/);
+
+  await officer.getByLabel("Credit score").fill("760");
+  await officer.getByLabel("Report date").fill(new Date().toISOString().slice(0, 10));
+  await officer.getByLabel("Bureau").selectOption("cibil");
+  const figures: [string, string][] = [
+    ["Total accounts", "2"], ["Active (open) accounts", "2"], ["Secured accounts", "1"], ["Total outstanding (₹)", "332000"],
+    ["Total monthly EMI (₹)", "9500"], ["Total overdue (₹)", "0"], ["Highest days past due, last 12 months", "0"],
+    ["Highest days past due, last 24 months", "0"], ["Months 30+ days late, last 24 months", "0"], ["Written-off accounts", "0"],
+    ["Settled accounts", "0"], ["Enquiries, last 6 months", "1"], ["Enquiries, last 12 months", "2"], ["Age of oldest account (months)", "60"],
+  ];
+  for (const [label, value] of figures) await officer.getByLabel(label, { exact: true }).fill(value);
+  // An impossible combination is caught first.
+  await officer.getByLabel("Active (open) accounts", { exact: true }).fill("5");
+  await officer.getByLabel("Review notes").fill("New CIBIL layout; figures copied from the PDF.");
+  await officer.getByRole("button", { name: "Accept report" }).click();
+  await expect(officer.getByText("Active accounts cannot exceed total accounts.")).toBeVisible();
+  await officer.getByLabel("Active (open) accounts", { exact: true }).fill("2");
+  await officer.getByRole("button", { name: "Accept report" }).click();
+  await expect(officer.getByText(/Reviewed: Analysed/)).toBeVisible();
+  await ctx.close();
+
+  const [data] = await db<{ derived_features: Record<string, unknown>; parser_version: string }>("select derived_features, parser_version from public.credit_report_data where report_id = $1", [reportId]);
+  expect(data).toMatchObject({ parser_version: "manual", derived_features: { credit_score: 760, active_accounts: 2, total_existing_emi: 9500, enquiries_6m: 1, thin_file: false } });
+  await page.reload();
+  await expect(page.getByLabel(/Credit score 760 out of 900/)).toBeVisible();
+});
+
+test("an officer can read again a report that got stuck while being read", async ({ page, browser }) => {
+  await signInAsCustomer(page, CUSTOMER);
+  await uploadReport(page, "cibil-prime.pdf");
+  const reportId = page.url().split("/").pop()!;
+  // Simulate a reading that was interrupted 10 minutes ago.
+  await db(`begin; set local session_replication_role = replica;
+    update public.credit_reports set status = 'processing', updated_at = now() - interval '10 minutes' where id = '${reportId}';
+    commit;`);
+  await createConfirmedUser(OFFICER, { fullName: "Officer Review", role: "loan_officer" });
+  const ctx = await browser.newContext();
+  const officer = await ctx.newPage();
+  await signIn(officer, OFFICER, "/login?next=/admin/reports", /\/admin\/reports$/);
+  await expect(officer.getByRole("cell", { name: /Being read/ }).first()).toBeVisible();
+  await officer.goto(`/admin/reports/${reportId}`);
+  await expect(officer.getByText("Reading was interrupted")).toBeVisible();
+  await officer.getByRole("button", { name: "Read again" }).click();
+  await expect(officer.getByText("Reading started. Refresh in a minute.")).toBeVisible();
+  await expect.poll(async () => (await db<{ status: string }>("select status from public.credit_reports where id = $1", [reportId]))[0]?.status, { timeout: 30_000 }).toBe("analysed");
   await ctx.close();
 });

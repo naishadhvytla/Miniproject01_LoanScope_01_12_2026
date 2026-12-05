@@ -106,7 +106,8 @@ sequenceDiagram
   opt AI allowed by consent
     W->>L: facts only (no PAN/phone) → plain-language summary
   end
-  W->>DB: status analysed | needs_review | rejected | expired, accounts, insights
+  Note over W: Upload answers at once; reading runs in the background and the page refreshes
+  W->>DB: status analysed | needs_review (incl. unknown layouts and scans) | rejected | expired, accounts, insights
   alt needs_review
     O->>W: Admin → Report reviews: PDF beside extracted data, accept/correct or reject
     W->>DB: status + reviewed_by, customer notified
@@ -140,7 +141,7 @@ sequenceDiagram
 |---|---|---|
 | Overview | officer, admin | Queues, users, reports, eligibility and approval rates, applications by status, EMI collection rate, risk mix, daily job (admins: Run now), AI portfolio insights from aggregates only (admins) |
 | Applications | officer, admin | Queue, model assessment with SHAP, review / approve / reject with reason, disburse |
-| Report reviews | officer, admin | Flagged reports beside the stored PDF (each view audited); correct score/date; accept or reject |
+| Report reviews | officer, admin | To review (flagged, unreadable or stuck reports), All reports (search), Reviewed. Stored PDF beside the extracted data (each view audited); correct score/date, or type the key figures when the reader could not handle the layout; read again; accept or reject |
 | Support | officer, admin | Tickets from the assistant; reply and resolve; customer notified |
 | Products | admin | Description, visibility and eligibility rules (validated JSON); updates the site and the knowledge base |
 | Knowledge base | admin | Documents and section counts; add markdown, text or PDF; delete added documents |

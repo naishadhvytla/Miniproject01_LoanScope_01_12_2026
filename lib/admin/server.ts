@@ -7,6 +7,9 @@ import { sql, sqlOne, transaction } from "@/lib/db";
 import { productToMarkdown, slugify } from "@/lib/kb/chunk";
 import { indexKbDocument } from "@/lib/kb/server";
 import { notify } from "@/lib/notifications/server";
+import { buildInsights } from "@/lib/reports/extract/insights";
+import type { Features } from "@/lib/reports/extract/types";
+import { manualFeatures, manualFiguresSchema } from "@/lib/reports/manual";
 
 export class AdminError extends Error {
   constructor(message: string, public status = 400) {
@@ -44,19 +47,34 @@ export const reportReviewSchema = z.discriminatedUnion("action", [
     credit_score: z.coerce.number().int().min(300).max(900).nullable().optional(),
     report_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the report date."),
     notes: z.string().trim().min(5, "Write a short note on what you checked.").max(1000),
+    /** Figures typed from the PDF when the automatic reading got nothing usable. */
+    manual: manualFiguresSchema.optional(),
   }),
   z.object({ action: z.literal("reject"), notes: z.string().trim().min(5, "Write a short reason the customer will see.").max(1000) }),
 ]);
 
+/** Statuses an officer can decide on: waiting for review, or stuck while being read. */
+const REVIEWABLE = new Set(["needs_review", "processing", "uploaded"]);
+/** A report still "processing" after this long was interrupted (normal reading takes seconds to two minutes). */
+export const STALLED_MINUTES = 8;
+
+/** Whether the stored reading has enough data for eligibility (otherwise the officer enters the figures). */
+export function needsManualFigures(data: { derived_features: Record<string, unknown> | null } | null): boolean {
+  const f = data?.derived_features ?? {};
+  return !data || typeof f.total_accounts !== "number";
+}
+
 /** An officer resolves a report the pipeline could not verify on its own. */
 export async function reviewReport(staffId: string, reportId: string, input: z.infer<typeof reportReviewSchema>) {
   const result = await transaction(async (tx) => {
-    const [r] = await tx.query<{ user_id: string; status: string; credit_score: number | null }>(
-      "select user_id, status, credit_score from public.credit_reports where id = $1 for update",
-      [reportId],
+    const [r] = await tx.query<{ user_id: string; status: string; credit_score: number | null; stalled: boolean }>(
+      `select user_id, status, credit_score, updated_at < now() - make_interval(mins => $2) as stalled
+         from public.credit_reports where id = $1 for update`,
+      [reportId, STALLED_MINUTES],
     );
     if (!r) throw new AdminError("Report not found.", 404);
-    if (r.status !== "needs_review") throw new AdminError("This report has already been reviewed.", 409);
+    if (!REVIEWABLE.has(r.status)) throw new AdminError("This report has already been reviewed.", 409);
+    if (r.status !== "needs_review" && !r.stalled) throw new AdminError("This report is still being read. Try again in a few minutes.", 409);
     if (input.action === "reject") {
       await tx.query(
         `update public.credit_reports set status = 'rejected', error = 'rejected_by_review', reviewed_by = $2, reviewed_at = now(), review_notes = $3 where id = $1`,
@@ -70,14 +88,36 @@ export async function reviewReport(staffId: string, reportId: string, input: z.i
     const expires = new Date(reportDate.getTime() + 90 * 86_400_000);
     const status = expires.getTime() > Date.now() ? "analysed" : "expired";
     const score = input.credit_score ?? r.credit_score;
+    const [data] = await tx.query<{ derived_features: Record<string, unknown> | null }>("select derived_features from public.credit_report_data where report_id = $1", [reportId]);
+    if (needsManualFigures(data ?? null) && !input.manual) {
+      throw new AdminError("The report could not be read automatically: enter its key figures before accepting.");
+    }
     await tx.query(
       `update public.credit_reports set status = $2, report_date = $3, expires_at = $4, credit_score = $5,
-         reviewed_by = $6, reviewed_at = now(), review_notes = $7 where id = $1`,
-      [reportId, status, input.report_date, `${expires.toISOString().slice(0, 10)}T23:59:59+05:30`, score, staffId, input.notes],
+         reviewed_by = $6, reviewed_at = now(), review_notes = $7, error = null,
+         bureau = coalesce($8, bureau) where id = $1`,
+      [reportId, status, input.report_date, `${expires.toISOString().slice(0, 10)}T23:59:59+05:30`, score, staffId, input.notes, input.manual?.bureau ?? null],
     );
     const overrides: Record<string, unknown> = { report_date: input.report_date };
     if (input.credit_score != null && input.credit_score !== r.credit_score) overrides.credit_score = input.credit_score;
-    await tx.query("update public.credit_report_data set overrides = overrides || $2::jsonb where report_id = $1", [reportId, JSON.stringify(overrides)]);
+    if (input.manual) {
+      // The officer's figures replace the (missing or unusable) automatic reading.
+      const features = manualFeatures(input.manual, score ?? null);
+      const extracted = { bureau: input.manual.bureau, report_date: input.report_date, credit_score: score ?? null, addresses: [], accounts: [], enquiries: [], entered_by_officer: true };
+      overrides.manual = input.manual;
+      await tx.query(
+        `insert into public.credit_report_data (report_id, extracted, derived_features, field_confidence, insights, parser_version, overrides)
+         values ($1, $2, $3, '{}'::jsonb, $4, 'manual', $5)
+         on conflict (report_id) do update set derived_features = excluded.derived_features, insights = excluded.insights,
+           extracted = case when public.credit_report_data.extracted ? 'accounts' and jsonb_array_length(public.credit_report_data.extracted -> 'accounts') > 0
+                            then public.credit_report_data.extracted else excluded.extracted end,
+           overrides = public.credit_report_data.overrides || excluded.overrides`,
+        [reportId, JSON.stringify(extracted), JSON.stringify(features), JSON.stringify(buildInsights(features as unknown as Features)), JSON.stringify(overrides)],
+      );
+      await tx.query("update public.profiles set existing_emis = $2 where id = $1 and not existing_emis_overridden", [r.user_id, Math.round(input.manual.total_existing_emi)]);
+    } else {
+      await tx.query("update public.credit_report_data set overrides = overrides || $2::jsonb where report_id = $1", [reportId, JSON.stringify(overrides)]);
+    }
     return { status, userId: r.user_id, overrides: Object.keys(overrides) };
   }, staffId);
 

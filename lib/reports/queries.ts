@@ -4,7 +4,7 @@ import type { ReportFlag, ReportInsights } from "./types";
 
 type ReportRow = {
   id: string; user_id: string; bureau: string | null; source: string | null; status: string; report_date: string | null; expires_at: string | null;
-  credit_score: number | null; score_note: string | null; confidence: number | null; flags: ReportFlag[]; error: string | null; created_at: string;
+  credit_score: number | null; score_note: string | null; confidence: number | null; flags: ReportFlag[]; error: string | null; created_at: string; updated_at: string;
 };
 
 /**
@@ -13,7 +13,7 @@ type ReportRow = {
  */
 export async function getReportDetail(id: string, viewerId: string, { staff = false } = {}) {
   const report = await sqlOne<ReportRow>(
-    `select id, user_id, bureau, source, status, report_date, expires_at, credit_score, score_note, confidence, flags, error, created_at
+    `select id, user_id, bureau, source, status, report_date, expires_at, credit_score, score_note, confidence, flags, error, created_at, updated_at
        from public.credit_reports where id = $1 and (user_id = $2 or $3)`,
     [id, viewerId, staff],
   );

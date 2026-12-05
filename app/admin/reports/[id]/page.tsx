@@ -5,10 +5,12 @@ import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { needsManualFigures, STALLED_MINUTES } from "@/lib/admin/server";
 import { requireStaff } from "@/lib/auth/staff";
 import { sqlOne } from "@/lib/db";
 import { formatINR, formatRatioPercent } from "@/lib/format/inr";
 import { getReportDetail } from "@/lib/reports/queries";
+import { reportErrorText, reportStatusLabels } from "@/lib/reports/types";
 
 export const metadata: Metadata = { title: "Review report" };
 export const dynamic = "force-dynamic";
@@ -35,7 +37,10 @@ export default async function ReviewReportPage({ params }: { params: Promise<{ i
     [id],
   );
   const extracted = extra?.extracted ?? {};
-  const pending = report.status === "needs_review";
+  const reading = report.status === "processing" || report.status === "uploaded";
+  const stalled = reading && Date.now() - new Date(report.updated_at).getTime() > STALLED_MINUTES * 60_000;
+  const pending = report.status === "needs_review" || stalled;
+  const manualNeeded = needsManualFigures(Object.keys(features).length ? { derived_features: features } : null);
 
   return (
     <div>
@@ -46,9 +51,26 @@ export default async function ReviewReportPage({ params }: { params: Promise<{ i
         {new Date(report.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
       </p>
 
-      {!pending && (
-        <Alert tone="info" className="mt-4" title={`Reviewed: ${report.status}`}>
-          {extra?.reviewer ?? "An officer"} on {extra?.reviewed_at ? new Date(extra.reviewed_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"}. {extra?.review_notes}
+      {!pending && reading && (
+        <Alert tone="info" className="mt-4" title="Being read">
+          The report is being read now. Refresh in a minute; if it is still here after {STALLED_MINUTES} minutes you can read it again or decide by hand.
+        </Alert>
+      )}
+      {!pending && !reading && extra?.reviewed_at && (
+        <Alert tone="info" className="mt-4" title={`Reviewed: ${reportStatusLabels[report.status] ?? report.status}`}>
+          {extra?.reviewer ?? "An officer"} on {new Date(extra.reviewed_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}. {extra?.review_notes}
+        </Alert>
+      )}
+      {!pending && !reading && !extra?.reviewed_at && (
+        <Alert tone={report.status === "rejected" ? "warning" : "info"} className="mt-4" title={`Decided automatically: ${reportStatusLabels[report.status] ?? report.status}`}>
+          {report.status === "rejected"
+            ? `${reportErrorText[report.error ?? ""] ?? "The report was refused."} The customer was asked to upload it again.`
+            : "The automatic checks passed; no review was needed."}
+        </Alert>
+      )}
+      {stalled && (
+        <Alert tone="warning" className="mt-4" title="Reading was interrupted">
+          This report has been &quot;being read&quot; for over {STALLED_MINUTES} minutes. Read it again, or accept or reject it by hand below.
         </Alert>
       )}
 
@@ -94,12 +116,24 @@ export default async function ReviewReportPage({ params }: { params: Promise<{ i
             </p>
           </section>
 
+          {pending && extra?.has_file && (
+            <section aria-labelledby="reread" className="rounded-xl border border-line bg-surface p-5">
+              <h2 id="reread" className="font-semibold">Read again</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Run the automatic reading on the stored PDF again. Enter the PDF password if it has one (it is not stored).</p>
+              <ApiForm action={`/api/admin/reports/${id}/reread`} submitLabel="Read again" busyLabel="Starting…" variant="secondary" successText="Reading started. Refresh in a minute." className="mt-4">
+                <Field id="reread_password" label="PDF password" optional>
+                  <Input id="reread_password" name="password" type="password" autoComplete="off" />
+                </Field>
+              </ApiForm>
+            </section>
+          )}
           {pending && (
             <>
               <section aria-labelledby="accept" className="rounded-xl border border-line bg-surface p-5">
                 <h2 id="accept" className="font-semibold">Accept</h2>
                 <p className="mt-1 text-sm text-muted-foreground">The report becomes valid for 90 days from its date. Correct the score or date only if the PDF shows a different value.</p>
                 <ApiForm action={`/api/admin/reports/${id}/review`} extra={{ action: "accept" }} numbers={["credit_score"]} submitLabel="Accept report" busyLabel="Saving…" className="mt-4">
+                  {manualNeeded && <ManualFigures defaults={{ bureau: report.bureau }} />}
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field id="credit_score" label="Credit score">
                       <Input id="credit_score" name="credit_score" type="number" min={300} max={900} defaultValue={report.credit_score ?? ""} />
@@ -127,6 +161,54 @@ export default async function ReviewReportPage({ params }: { params: Promise<{ i
         </div>
       </div>
     </div>
+  );
+}
+
+const MANUAL_FIELDS: { name: string; label: string; hint?: string; step?: string }[] = [
+  { name: "total_accounts", label: "Total accounts" },
+  { name: "active_accounts", label: "Active (open) accounts" },
+  { name: "secured_accounts", label: "Secured accounts", hint: "Home, car, gold, property loans" },
+  { name: "total_outstanding", label: "Total outstanding (₹)", step: "1" },
+  { name: "total_existing_emi", label: "Total monthly EMI (₹)", step: "1" },
+  { name: "total_overdue", label: "Total overdue (₹)", step: "1" },
+  { name: "max_dpd_12m", label: "Highest days past due, last 12 months", hint: "0 if always on time" },
+  { name: "max_dpd_24m", label: "Highest days past due, last 24 months" },
+  { name: "dpd_30_plus_24m", label: "Months 30+ days late, last 24 months" },
+  { name: "written_off_count", label: "Written-off accounts" },
+  { name: "settled_count", label: "Settled accounts" },
+  { name: "enquiries_6m", label: "Enquiries, last 6 months" },
+  { name: "enquiries_12m", label: "Enquiries, last 12 months" },
+  { name: "credit_age_months", label: "Age of oldest account (months)" },
+];
+
+/** The key figures an officer copies from a PDF the reader could not handle. */
+function ManualFigures({ defaults }: { defaults: { bureau: string | null } }) {
+  return (
+    <fieldset className="grid gap-4 rounded-lg border border-gold/40 bg-gold-soft/40 p-4">
+      <legend className="px-1 text-sm font-semibold">Key figures from the PDF</legend>
+      <p className="text-sm text-muted-foreground">
+        The report could not be read automatically. Copy these from the PDF on the left; eligibility uses them instead. Use 0 where the report shows none.
+      </p>
+      <Field id="manual_bureau" label="Bureau">
+        <select id="manual_bureau" name="manual.bureau" required defaultValue={defaults.bureau ?? ""} className="h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm">
+          <option value="" disabled>Choose…</option>
+          <option value="cibil">TransUnion CIBIL</option>
+          <option value="experian">Experian</option>
+          <option value="equifax">Equifax</option>
+          <option value="crif">CRIF High Mark</option>
+        </select>
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {MANUAL_FIELDS.map((f) => (
+          <Field key={f.name} id={`manual_${f.name}`} label={f.label} hint={f.hint}>
+            <Input id={`manual_${f.name}`} name={`manual.${f.name}`} type="number" min={0} step={f.step ?? "1"} required inputMode="numeric" />
+          </Field>
+        ))}
+        <Field id="manual_credit_utilisation_pct" label="Credit card utilisation (%)" hint="Leave empty if there is no credit card" optional>
+          <Input id="manual_credit_utilisation_pct" name="manual.credit_utilisation_pct" type="number" min={0} step="0.1" inputMode="decimal" />
+        </Field>
+      </div>
+    </fieldset>
   );
 }
 
