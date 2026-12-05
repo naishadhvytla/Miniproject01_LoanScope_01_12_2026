@@ -227,4 +227,26 @@ test("ADMIN_EMAILS makes the owner's account admin when it signs in", async ({ p
   expect(row?.role).toBe("admin");
   const audit = await db<{ diff: { via?: string } }>("select diff from public.audit_logs where entity_id = $1 and action = 'profile.role_changed'", [id]);
   expect(audit.some((a) => a.diff.via === "ADMIN_EMAILS")).toBe(true);
+
+  // Already signed in when the setting was added: opening /admin is enough.
+  await db("update public.profiles set role = 'customer' where id = $1", [id]);
+  await page.goto("/dashboard");
+  await page.getByRole("banner").getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  expect((await db<{ role: string }>("select role from public.profiles where id = $1", [id]))[0]?.role).toBe("admin");
+});
+
+test("the header links staff to the admin area, and customers do not see it", async ({ page, browser }) => {
+  await createConfirmedUser(OFFICER, { fullName: "Officer Review", role: "loan_officer" });
+  await signIn(page, OFFICER, "/login?next=/dashboard", /\/dashboard$/);
+  await page.getByRole("banner").getByRole("link", { name: "Admin", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  const ctx = await browser.newContext();
+  const customer = await ctx.newPage();
+  await createConfirmedUser(CUSTOMER, { fullName: "Plain Customer" });
+  await signIn(customer, CUSTOMER, "/login?next=/dashboard", /\/dashboard$/);
+  await expect(customer.getByRole("banner").getByRole("link", { name: "My account" })).toBeVisible();
+  await expect(customer.getByRole("banner").getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
+  await ctx.close();
 });

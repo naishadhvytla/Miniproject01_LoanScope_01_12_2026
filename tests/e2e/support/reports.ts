@@ -63,6 +63,8 @@ export async function uploadReport(page: Page, file: string, password?: string) 
   }
   await page.getByRole("button", { name: "Upload and analyse" }).click();
   await expect(page).toHaveURL(/\/credit-report\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  // The report is read in the background; the page refreshes until it is done.
+  await expect(page.getByText("Reading your report…")).toHaveCount(0, { timeout: 60_000 });
 }
 
 /** Fill the rest of the profile so it is 100% complete (needed for eligibility). */

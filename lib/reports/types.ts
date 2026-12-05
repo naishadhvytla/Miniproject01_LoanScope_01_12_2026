@@ -69,14 +69,14 @@ export type ReportInsights = {
 
 export const reportStatusLabels: Record<string, string> = {
   uploaded: "Uploaded",
-  processing: "Analysing",
+  processing: "Reading…",
   analysed: "Analysed",
   needs_review: "In review",
   rejected: "Not accepted",
   expired: "Expired",
 };
 
-/** User-facing text for errors returned by the ML service. */
+/** User-facing text for report errors. */
 export const reportErrorText: Record<string, string> = {
   password_required: "This PDF is password-protected. Upload it again and enter the password (for CIBIL it is usually your date of birth as DDMMYYYY).",
   wrong_password: "The password did not open this PDF. Check it and upload again.",
@@ -85,5 +85,7 @@ export const reportErrorText: Record<string, string> = {
   fetch_failed: "We could not read the uploaded file. Please upload it again.",
   file_too_large: "The file is larger than 10 MB.",
   internal_error: "Something went wrong while analysing the report. Please try again.",
+  analysis_failed: "Something went wrong while reading the report. Please upload it again.",
+  analysis_timeout: "Reading the report took too long and was stopped. Please upload it again.",
   ml_unavailable: "The analysis service is starting up. Please try again in a minute.",
 };

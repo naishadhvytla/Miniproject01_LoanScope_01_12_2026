@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth/session";
+import { ensureBootstrapAdmin, getCurrentUser } from "@/lib/auth/session";
 import { productRulesSchema } from "@/lib/catalogue/rules";
 import { sql, sqlOne, transaction } from "@/lib/db";
 import { productToMarkdown, slugify } from "@/lib/kb/chunk";
@@ -21,7 +21,7 @@ export async function staffFromRequest({ adminOnly = false } = {}): Promise<Staf
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const row = await sqlOne<{ role: string }>("select role from public.profiles where id = $1", [user.id]);
-  const role = row?.role;
+  const role = (await ensureBootstrapAdmin(user)) ? "admin" : row?.role;
   const ok = adminOnly ? role === "admin" : role === "admin" || role === "loan_officer";
   if (!ok) return NextResponse.json({ error: adminOnly ? "Only admins can do this." : "Only staff can do this." }, { status: 403 });
   return { id: user.id, role: role as Staff["role"] };

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 export function AccountActions({ layout = "inline" }: { layout?: "inline" | "stacked" }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [unread, setUnread] = useState(0);
+  const [staff, setStaff] = useState(false);
   // The header lives in the root layout, which survives client-side
   // navigation (e.g. after signing in), so re-check on every page change.
   const pathname = usePathname();
@@ -23,9 +24,10 @@ export function AccountActions({ layout = "inline" }: { layout?: "inline" | "sta
     let alive = true;
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d: { signedIn?: boolean; unread?: number }) => {
+      .then((d: { signedIn?: boolean; unread?: number; staff?: boolean }) => {
         if (!alive) return;
         setSignedIn(Boolean(d.signedIn));
+        setStaff(Boolean(d.staff));
         setUnread(d.unread ?? 0);
       })
       .catch(() => alive && setSignedIn(false));
@@ -64,6 +66,11 @@ export function AccountActions({ layout = "inline" }: { layout?: "inline" | "sta
         <Link href="/profile" className={buttonVariants({ variant: layout === "stacked" ? "secondary" : "ghost", size })}>
           My account
         </Link>
+        {staff && (
+          <Link href="/admin" className={buttonVariants({ variant: layout === "stacked" ? "secondary" : "ghost", size })}>
+            Admin
+          </Link>
+        )}
         <Link href="/dashboard" className={buttonVariants({ size })}>
           Dashboard
         </Link>

@@ -21,6 +21,19 @@ async function clientInfo() {
 }
 
 /**
+ * The owner's first admin (ADMIN_EMAILS on the server): no terminal needed.
+ * Checked at sign-in and when opening the admin area, so it also works for an
+ * account that was already signed in when the setting was added. Returns true
+ * if the account is (now) an admin through this setting.
+ */
+export async function ensureBootstrapAdmin(user: { id: string; email: string }): Promise<boolean> {
+  if (!isBootstrapAdmin(user.email)) return false;
+  const promoted = await sqlOne<{ id: string }>("update public.profiles set role = 'admin' where id = $1 and role <> 'admin' returning id", [user.id]);
+  if (promoted) await writeAudit({ actorId: user.id, action: "profile.role_changed", entity: "profile", entityId: user.id, diff: { to: "admin", via: "ADMIN_EMAILS" } });
+  return true;
+}
+
+/**
  * Start a session for a Voroa Auth user: make sure the profile exists, store a
  * hashed secret, and set an http-only cookie "<session id>.<secret>".
  */
@@ -31,11 +44,7 @@ export async function createSession(user: { id: string; email: string; fullName?
      returning (xmax = 0) as inserted`,
     [user.id, user.email, user.fullName ?? ""],
   );
-  // The owner's first admin (ADMIN_EMAILS on the server): no terminal needed.
-  if (isBootstrapAdmin(user.email)) {
-    const promoted = await sqlOne<{ id: string }>("update public.profiles set role = 'admin' where id = $1 and role <> 'admin' returning id", [user.id]);
-    if (promoted) await writeAudit({ actorId: user.id, action: "profile.role_changed", entity: "profile", entityId: user.id, diff: { to: "admin", via: "ADMIN_EMAILS" } });
-  }
+  await ensureBootstrapAdmin(user);
   const jar = await cookies();
   // A new account that arrived through someone's referral link (/r/<code>).
   const ref = jar.get(REFERRAL_COOKIE)?.value;

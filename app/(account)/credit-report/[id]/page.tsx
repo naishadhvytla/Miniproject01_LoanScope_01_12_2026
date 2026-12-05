@@ -7,6 +7,7 @@ import { AccountsTable } from "@/components/reports/accounts-table";
 import { DpdHeatmap } from "@/components/reports/dpd-heatmap";
 import { FactorCards } from "@/components/reports/factor-cards";
 import { ImprovementPlan } from "@/components/reports/improvement-plan";
+import { ProcessingRefresh } from "@/components/reports/processing-refresh";
 import { ReportActions } from "@/components/reports/report-actions";
 import { ScoreGauge } from "@/components/reports/score-gauge";
 import { Alert } from "@/components/ui/alert";
@@ -20,6 +21,7 @@ import { reportErrorText, reportStatusLabels } from "@/lib/reports/types";
 export const metadata: Metadata = { title: "Your credit report", robots: { index: false } };
 
 const bureauName: Record<string, string> = { cibil: "TransUnion CIBIL", experian: "Experian", equifax: "Equifax", crif: "CRIF High Mark" };
+const STALLED_MS = 8 * 60_000;
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric" });
 
 type Props = { params: Promise<{ id: string }> };
@@ -33,6 +35,8 @@ export default async function ReportPage({ params }: Props) {
   const { report, features, insights, accounts, enquiries } = detail;
   const remaining = daysLeft(report.expires_at);
   const usable = report.status === "analysed" || report.status === "needs_review";
+  // Background reading normally finishes in seconds, at most a few minutes.
+  const stalled = Date.now() - new Date(report.created_at).getTime() > STALLED_MS;
 
   return (
     <Container className="py-10 md:py-12">
@@ -51,7 +55,13 @@ export default async function ReportPage({ params }: Props) {
 
       {/* ---- Status-specific messages ---- */}
       <div className="mt-6 grid gap-4">
-        {(report.status === "processing" || report.status === "uploaded") && (
+        {(report.status === "processing" || report.status === "uploaded") && !stalled && (
+          <Alert tone="info" title="Reading your report…">
+            <p>We are reading and checking your report. This page updates by itself.</p>
+            <ProcessingRefresh startedAt={String(report.created_at)} />
+          </Alert>
+        )}
+        {(report.status === "processing" || report.status === "uploaded") && stalled && (
           <Alert tone="warning" title="This report was not analysed">
             <p>Something interrupted the analysis. Please upload the report again.</p>
             <Link href="/credit-report/upload" className={`${buttonVariants({ size: "sm" })} mt-3`}>Upload again</Link>

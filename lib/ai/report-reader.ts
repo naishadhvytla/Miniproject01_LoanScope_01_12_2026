@@ -60,14 +60,29 @@ Rules:
 - status is "closed" if the account shows a closed date or is listed under closed accounts, else "open".
 - Reply with ONE JSON object and nothing else, with these keys: bureau, report_date, report_number, name, dob, pan_as_printed, credit_score, score_note, accounts (lender, type, ownership, sanctioned, credit_limit, balance, overdue, emi, rate, tenure_months, status, written_off, settled, dpd_history, opened_on, closed_on, last_reported_on, account_number_masked), enquiries (date, lender, purpose, amount).`;
 
+/** Resolve to null instead of waiting longer than `ms` (the rule-based reading is used then). */
+export function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn("llm_timeout", { label, ms });
+      resolve(null);
+    }, ms);
+  });
+  return Promise.race([work.catch(() => null), timeout]).finally(() => clearTimeout(timer));
+}
+
+const READ_TIMEOUT_MS = 150_000;
+const SUMMARY_TIMEOUT_MS = 45_000;
+
 export async function aiReadReport(text: string): Promise<LlmExtraction | null> {
   if (!llmConfigured()) return null;
-  const reply = await complete({
+  const reply = await withTimeout(complete({
     system: EXTRACTION_SYSTEM,
     messages: [{ role: "user", content: `<report_text>\n${text.slice(0, MAX_REPORT_CHARS)}\n</report_text>\n\nExtract the report.` }],
     maxTokens: 8000,
     purpose: "reports",
-  });
+  }), READ_TIMEOUT_MS, "report_read");
   if (!reply) return null;
   const parsed = schema.safeParse(extractJson(reply));
   return parsed.success ? (parsed.data as LlmExtraction) : null;
@@ -78,5 +93,5 @@ Use only the facts given. Do not promise loan approval, do not give investment a
 
 export async function aiSummary(facts: string): Promise<string | null> {
   if (!llmConfigured()) return null;
-  return complete({ system: SUMMARY_SYSTEM, messages: [{ role: "user", content: `Facts:\n${facts}` }], maxTokens: 600, purpose: "reports" });
+  return withTimeout(complete({ system: SUMMARY_SYSTEM, messages: [{ role: "user", content: `Facts:\n${facts}` }], maxTokens: 600, purpose: "reports" }), SUMMARY_TIMEOUT_MS, "report_summary");
 }

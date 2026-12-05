@@ -1,17 +1,20 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { writeAudit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth/session";
 import { sql, sqlOne } from "@/lib/db";
 import { currentConsents, REQUIRED_FOR_UPLOAD } from "@/lib/profile/consents";
 import { analyseReport, MAX_REPORT_BYTES, RETENTION_DAYS, sha256, sniffMime } from "@/lib/reports/server";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 const MAX_UPLOADS_PER_DAY = 5;
 
 /**
- * Upload a credit report PDF and analyse it straight away (PRD §5).
- * Steps: who is calling -> consents -> daily limit -> file checks -> store ->
- * read and verify -> results. The PDF password is used in memory only.
+ * Upload a credit report PDF (PRD §5). Steps: who is calling -> consents ->
+ * daily limit -> file checks -> store -> answer at once with status
+ * "processing". Reading and verifying runs in the background (a long report
+ * read by the AI can take a minute or two, longer than proxies wait for one
+ * request); the report page refreshes until it is done. The PDF password is
+ * kept in memory only, for that background step.
  */
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();
@@ -49,13 +52,15 @@ export async function POST(request: NextRequest) {
   await sql("insert into public.report_files (report_id, bytes, size_bytes) values ($1, $2, $3)", [report!.id, Buffer.from(bytes), bytes.byteLength]);
   await writeAudit({ actorId: user.id, action: "credit_report.uploaded", entity: "credit_report", entityId: report!.id, diff: { bytes: bytes.byteLength } });
 
-  try {
-    const result = await analyseReport(report!.id, password);
-    return NextResponse.json({ id: report!.id, status: result.status, error: result.error }, { status: 201 });
-  } catch (err) {
-    console.error("report_analysis_failed", { reportId: report!.id, err: err instanceof Error ? err.message : "unknown" });
-    await sql("update public.credit_reports set status = 'rejected', error = 'analysis_failed' where id = $1", [report!.id]);
-    await sql("delete from public.report_files where report_id = $1", [report!.id]);
-    return NextResponse.json({ id: report!.id, status: "rejected", error: "analysis_failed" }, { status: 201 });
-  }
+  const id = report!.id;
+  after(async () => {
+    try {
+      await analyseReport(id, password);
+    } catch (err) {
+      console.error("report_analysis_failed", { reportId: id, err: err instanceof Error ? err.message : "unknown" });
+      await sql("update public.credit_reports set status = 'rejected', error = 'analysis_failed' where id = $1 and status = 'processing'", [id]);
+      await sql("delete from public.report_files where report_id = $1", [id]);
+    }
+  });
+  return NextResponse.json({ id, status: "processing", error: null }, { status: 202 });
 }
