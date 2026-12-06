@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AssistantWidget } from "@/components/assistant/widget";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ChunkReload } from "@/components/pwa/chunk-reload";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { publicEnv } from "@/lib/env";
 import { inter, outfit } from "./fonts";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <SiteFooter />
         <AssistantWidget />
         <RegisterServiceWorker />
+        <ChunkReload />
       </body>
     </html>
   );
