@@ -90,3 +90,19 @@ test("the footer's privacy and terms pages exist", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByText("Never stored; used once in memory to open the file")).toBeVisible();
 });
+
+test("the home page shows the demo video without downloading it until played", async ({ page }) => {
+  const videoRequests: string[] = [];
+  page.on("request", (r) => r.url().endsWith(".mp4") && videoRequests.push(r.url()));
+  await page.goto("/");
+  await page.getByRole("link", { name: /Watch the 2½-minute demo/ }).click();
+  await expect(page).toHaveURL(/#how-it-works$/);
+  const video = page.locator("#how-it-works video");
+  await expect(video).toBeVisible();
+  await expect(video).toHaveAttribute("poster", "/demo/loanscope-demo-poster.jpg");
+  await expect(video).toHaveAttribute("preload", "none");
+  expect(videoRequests).toEqual([]);
+  const head = await page.request.get("/demo/loanscope-demo.mp4", { headers: { range: "bytes=0-99" } });
+  expect(head.status()).toBe(206);
+  expect(head.headers()["content-type"]).toBe("video/mp4");
+});

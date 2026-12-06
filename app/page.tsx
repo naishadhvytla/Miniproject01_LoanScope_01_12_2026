@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Calculator, ChevronRight, FileSearch, KeyRound, LockKeyhole, Scale, ShieldCheck, Trash2 } from "lucide-react";
+import { DemoVideo } from "@/components/home/demo-video";
 import { ReportLens } from "@/components/home/report-lens";
 import { CategoryIcon } from "@/components/layout/category-icon";
 import { Container } from "@/components/layout/container";
@@ -15,8 +16,8 @@ export const revalidate = 3600;
 
 const steps = [
   {
-    title: "Sign in",
-    body: "Use Google or a one-time code sent to your email. No password to remember.",
+    title: "Create your account",
+    body: "Sign up with your email and a password, then confirm your email. It takes a minute.",
   },
   {
     title: "Upload your credit report",
@@ -115,6 +116,9 @@ export default async function HomePage() {
               <ShieldCheck className="size-4 text-accent" aria-hidden="true" />
               Free to use. Checking here does not affect your credit score.
             </p>
+            <a href="#how-it-works" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline">
+              Watch the 2½-minute demo <ChevronRight className="size-4" aria-hidden="true" />
+            </a>
           </div>
           <div className="pb-40 sm:pb-24">
             <ReportLens />
@@ -166,11 +170,15 @@ export default async function HomePage() {
       </section>
 
       {/* How it works: a real sequence, so the steps are numbered */}
-      <section aria-labelledby="how-heading" className="bg-rail py-16 md:py-20">
+      <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-20 bg-rail py-16 md:py-20">
         <Container>
           <h2 id="how-heading" className="text-3xl font-semibold">
             How it works
           </h2>
+          <p className="mt-3 max-w-2xl text-muted-foreground">Watch one customer go from uploading a credit report to paying an EMI, or read the four steps below.</p>
+          <div className="max-w-4xl">
+            <DemoVideo />
+          </div>
           <ol className="mt-10 grid gap-8 md:grid-cols-2 lg:grid-cols-4">
             {steps.map((step, index) => (
               <li key={step.title}>
