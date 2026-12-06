@@ -33,13 +33,23 @@ async function call<T>(path: string, init: { method?: string; body?: unknown; to
     signal: AbortSignal.timeout(15_000),
   });
   const text = await res.text();
-  const data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  } catch {
+    data = { message: `Auth service returned non-JSON (HTTP ${res.status})` };
+  }
   if (!res.ok) {
     const message = String(data.msg ?? data.error_description ?? data.message ?? data.error ?? `Auth error ${res.status}`);
-    throw new AuthError(message, res.status, (data.error_code ?? data.code ?? data.error) as string | undefined);
+    const code = (data.error_code ?? data.code ?? data.error) as string | undefined;
+    // The real reason, for the service logs (email addresses removed).
+    console.error("auth_error", { path: path.split("?")[0], status: res.status, code: code ?? null, message: redactEmails(message).slice(0, 300) });
+    throw new AuthError(message, res.status, code);
   }
   return data as T;
 }
+
+const redactEmails = (s: string) => s.replace(/[^\s"'<>@]+@[^\s"'<>]+/g, "<email>");
 
 /** Create an account; Voroa Auth emails a confirmation link that returns to `redirectTo`. */
 export function signUp(email: string, password: string, redirectTo: string, fullName?: string) {
@@ -92,13 +102,23 @@ export function exchangeCode(authCode: string, codeVerifier: string) {
 
 /** Plain-language messages for common sign-in errors. */
 export function friendlyAuthError(err: unknown): string {
-  if (!(err instanceof AuthError)) return "Something went wrong. Please try again.";
+  if (!(err instanceof AuthError)) {
+    console.error("auth_unreachable", { err: err instanceof Error ? `${err.name}: ${redactEmails(err.message).slice(0, 200)}` : "unknown" });
+    return "The sign-in service did not respond. Please try again in a minute.";
+  }
   const m = err.message.toLowerCase();
   if (m.includes("not confirmed")) return "Please confirm your email first. We sent you a link when you signed up.";
   if (m.includes("invalid login") || m.includes("invalid credentials") || err.code === "invalid_credentials") return "That email and password don't match.";
   if (m.includes("already registered") || m.includes("already exists") || err.code === "user_already_exists") return "An account with this email already exists. Sign in instead.";
   if (m.includes("weak") || m.includes("password should")) return "Choose a stronger password: at least 8 characters.";
   if (err.status === 429 || m.includes("rate limit") || m.includes("security purposes")) return "Too many attempts. Please wait a minute and try again.";
+  if (m.includes("validate email") || err.code === "email_address_invalid") return "Enter a valid email address.";
+  // The auth service could not send the confirmation or reset email (for example its
+  // test sender only reaches the hosting workspace's members, or the mail server failed).
+  if (m.includes("not authorized") || err.code === "email_address_not_authorized" || m.includes("sending") || m.includes("smtp") || m.includes("mail")) {
+    return "We couldn't send an email to this address right now, so the account wasn't created. Please try again later.";
+  }
+  if (m.includes("signups not allowed") || (m.includes("signup") && m.includes("disabled")) || err.code === "signup_disabled") return "New sign-ups are closed right now.";
   if (m.includes("expired") || m.includes("invalid")) return "That link has expired or was already used. Please try again.";
   return "Something went wrong. Please try again.";
 }
