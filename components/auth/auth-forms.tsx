@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,8 +12,15 @@ async function post(path: string, body: unknown): Promise<{ ok: boolean; data: {
   return { ok: res.ok, data: (await res.json().catch(() => ({}))) as { error?: string; redirect?: string } };
 }
 
+/**
+ * After signing in, load the destination fresh. Pages prefetched while signed
+ * out (cached "go to login" redirects) must not be reused with the new session.
+ */
+function goAfterSignIn(path: string) {
+  window.location.assign(path);
+}
+
 export function LoginForm({ next }: { next: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,8 +34,7 @@ export function LoginForm({ next }: { next: string }) {
     const { ok, data } = await post("/api/auth/login", { email, password, next });
     setBusy(false);
     if (!ok) return setError(data.error ?? "Could not sign in.");
-    router.replace(data.redirect ?? "/dashboard");
-    router.refresh();
+    goAfterSignIn(data.redirect ?? "/dashboard");
   }
 
   return (
@@ -174,17 +179,15 @@ function useFragmentToken() {
 }
 
 export function EmailConfirmed() {
-  const router = useRouter();
   const { token, linkError } = useFragmentToken();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!token) return;
     void post("/api/auth/session", { accessToken: token, next: "/profile" }).then(({ ok, data }) => {
       if (!ok) return setError(data.error ?? "Could not sign you in.");
-      router.replace(data.redirect ?? "/profile");
-      router.refresh();
+      goAfterSignIn(data.redirect ?? "/profile");
     });
-  }, [token, router]);
+  }, [token]);
   if (linkError || error || token === null) {
     return (
       <Alert tone="error" title="That link didn't work">
@@ -199,7 +202,6 @@ export function EmailConfirmed() {
 }
 
 export function ResetPasswordForm() {
-  const router = useRouter();
   const { token, linkError } = useFragmentToken();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -211,8 +213,7 @@ export function ResetPasswordForm() {
     const { ok, data } = await post("/api/auth/reset", { accessToken: token, password });
     setBusy(false);
     if (!ok) return setError(data.error ?? "Could not set the password.");
-    router.replace(data.redirect ?? "/dashboard");
-    router.refresh();
+    goAfterSignIn(data.redirect ?? "/dashboard");
   }
   if (token === undefined) return null;
   if (!token || linkError) {
